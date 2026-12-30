@@ -27,7 +27,7 @@ const estado = {
 let repo = null;
 let main = null;
 
-/** Respaldo de los avisos: con el director dentro, la plataforma manda lo pendiente si GitHub lleva más de una hora sin correr. */
+/** Respaldo de los avisos: con el director dentro, la plataforma manda lo pendiente si el proceso automático lleva más de una hora sin correr. */
 async function respaldarAvisos() {
   if (estado.demo || !estado.esDirector || estado.errorCarga) return;
   try {

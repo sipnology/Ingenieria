@@ -1,5 +1,6 @@
-// Motor de avisos compartido: lo corre GitHub Actions (avisos/enviar-avisos.mjs) y, de respaldo, la plataforma
-// cuando el director la tiene abierta y GitHub lleva más de una hora sin correr.
+// Motor de avisos. El proceso automático vive en Power Automate (flujo «Seguimiento Ingenieria - Motor de avisos», generado
+// de este mismo código con powerautomate/construir.py). Aquí queda el respaldo: si lleva más de una hora sin correr,
+// la plataforma envía lo pendiente cuando el director la abre. avisos/enviar-avisos.mjs sirve para correrlo a mano en GitHub.
 // Las llaves de la lista Notificaciones evitan que un aviso salga dos veces.
 import { LISTAS } from './schema.js';
 import {
@@ -84,9 +85,9 @@ export async function enviarAvisos(sp, avisos, datos, { appUrl, hoy, origen, log
     }
   }
   const enviados = lote.length - fallidos;
-  // Marca de vida: `cuando` = última revisión de cualquiera; `github` = última de GitHub (para avisar si se detiene)
+  // Marca de vida: `cuando` = última revisión de cualquiera; `auto` = última del proceso automático (para avisar si se detiene)
   const cuando = new Date().toISOString();
-  const corrida = { cuando, avisos: enviados, fallidos, origen, github: origen === 'github' ? cuando : datos.corridaAnterior?.github || datos.corridaAnterior?.cuando || null };
+  const corrida = { cuando, avisos: enviados, fallidos, origen, auto: origen === 'plataforma' ? datos.corridaAnterior?.auto || datos.corridaAnterior?.cuando || null : cuando };
   try {
     const f = { Title: 'ultimaCorrida', Valor: JSON.stringify(corrida) };
     if (datos.idCorrida) await sp.actualizar(LISTAS.configuracion, datos.idCorrida, f);
@@ -95,7 +96,7 @@ export async function enviarAvisos(sp, avisos, datos, { appUrl, hoy, origen, log
   return { enviados, fallidos, corrida };
 }
 
-/** ¿Toca que la plataforma cubra a GitHub? Solo en horario hábil y si nadie ha revisado en la última hora. */
+/** ¿Toca que la plataforma cubra al proceso automático? Solo en horario hábil y si nadie ha revisado en la última hora. */
 export function tocaRespaldo({ ultima, hoy, hora, feriados = [], ahora = Date.now() }) {
   if (!modosDebidos({ hoy, hora, feriados }).length) return false;
   const t = Date.parse(ultima?.cuando || '');

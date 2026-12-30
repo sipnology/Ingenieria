@@ -83,7 +83,7 @@ export function repoSharePoint({ sp, tz, spConfiguracion = sp, graphDirectorio }
       await sp.crear(LISTAS.notificaciones, camposDeAviso(a));
     },
 
-    /** Si GitHub no ha corrido, manda desde aquí los avisos pendientes. Regresa null si no hacía falta. */
+    /** Si el proceso automático no ha corrido, manda desde aquí los avisos pendientes. Regresa null si no hacía falta. */
     respaldoAvisos: () => correrRespaldo(sp, { tz, appUrl: location.origin + location.pathname }),
 
     /* ── Catálogos ── */
