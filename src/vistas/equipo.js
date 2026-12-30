@@ -8,14 +8,15 @@ import { esc, dialogo, toast, errorValidacion, etqArea, mensajeError } from '../
 export async function vistaEquipo(ctx) {
   const { estado, main, repo } = ctx;
   const D = estado.datos;
+  const cambia = estado.esDirector; // altas, bajas y cambios: solo el director. Los administradores consultan
   const equipo = [...D.equipo].sort((a, b) => Number(b.activo) - Number(a.activo) || a.nombre.localeCompare(b.nombre));
   const carga = cargaPorPersona(D.actividades, D.equipo, estado.hoy, D.config.capacidadDefecto, D.config.diasFeriados);
 
   main.innerHTML = `
     <div class="encabezado"><div class="encabezado__txt">
-      <div class="kicker">Configuración · director y administradores</div><h1>Equipo</h1>
-      <p class="sub">Altas y bajas enlazadas con Entra ID. Agregar a alguien le da acceso al sitio de Ingeniería; darlo de baja se lo quita y conserva su historial. Quien tiene rol Director recibe los avisos de todo el equipo.</p></div>
-      <button type="button" class="btn btn--primario" data-nuevo>+ Agregar integrante</button></div>
+      <div class="kicker">${cambia ? 'Configuración · solo director' : 'Solo consulta'}</div><h1>Equipo</h1>
+      <p class="sub">${cambia ? 'Altas y bajas enlazadas con Entra ID. Agregar a alguien le da acceso al sitio de Ingeniería; darlo de baja se lo quita y conserva su historial. Quien tiene rol Director recibe los avisos de todo el equipo.' : 'Las altas, bajas y cambios los hace el director.'}</p></div>
+      ${cambia ? '<button type="button" class="btn btn--primario" data-nuevo>+ Agregar integrante</button>' : ''}</div>
     <div data-estado-entra><div class="cargando">Revisando Entra ID…</div></div>
     <section class="tarjeta" style="padding:0;overflow:hidden" aria-label="Integrantes">
       <div class="tabla-caja"><table class="tabla">
@@ -27,13 +28,13 @@ export async function vistaEquipo(ctx) {
             <td>${c ? `${c.horas} h · ${c.abiertas} act.` : '—'}</td>
             <td data-entra="${esc(p.entraId)}">…</td>
             <td>${p.activo ? '<span class="pill pill--curso">Activo</span>' : '<span class="pill pill--sin">Baja</span>'}</td>
-            <td style="white-space:nowrap"><button type="button" class="btn btn--texto" data-editar="${p.id}">Editar</button>
-              ${p.activo ? (esLaPersona(p, estado.usuario.email) ? '' : `<button type="button" class="btn btn--texto btn--peligro" data-baja="${p.id}">Dar de baja</button>`) : `<button type="button" class="btn btn--texto" data-reactivar="${p.id}">Reactivar</button>`}</td></tr>`;
+            <td style="white-space:nowrap">${!cambia ? '' : `<button type="button" class="btn btn--texto" data-editar="${p.id}">Editar</button>
+              ${p.activo ? (esLaPersona(p, estado.usuario.email) ? '' : `<button type="button" class="btn btn--texto btn--peligro" data-baja="${p.id}">Dar de baja</button>`) : `<button type="button" class="btn btn--texto" data-reactivar="${p.id}">Reactivar</button>`}`}</td></tr>`;
         }).join('') || '<tr><td colspan="9">Sin integrantes todavía.</td></tr>'}</tbody></table></div>
     </section>
     <section class="tarjeta" data-admins hidden aria-labelledby="t-adm">
       <h2 id="t-adm">Administradores de la plataforma</h2>
-      <p class="tarjeta__nota" style="margin:-8px 0 0">Entran a Equipo, Alertas y Catálogos. No reciben avisos ni autorizan cambios de fecha, salvo que también estén en el equipo como directores. Se cambian en el grupo «Administradores de plataformas».</p>
+      <p class="tarjeta__nota" style="margin:-8px 0 0">Entran a Alertas y Catálogos, y consultan Equipo. No reciben avisos, no cambian al equipo ni autorizan fechas, salvo que también estén en el equipo como directores. Se cambian en el grupo «Administradores de plataformas».</p>
       <div data-lista-admins></div>
       <div class="acciones"><a class="btn" href="https://myaccount.microsoft.com/groups" target="_blank" rel="noopener">Cambiar administradores</a></div>
     </section>
@@ -46,7 +47,7 @@ export async function vistaEquipo(ctx) {
   const tras = async (p) => { if (await p) { await ctx.recargar(); ctx.refrescar(); } };
   main.addEventListener('click', (e) => {
     const b = e.target.closest('button');
-    if (!b) return;
+    if (!b || !cambia) return;
     const p = D.equipo.find((x) => x.id === Number(b.dataset.editar || b.dataset.baja || b.dataset.reactivar));
     if ('nuevo' in b.dataset) tras(agregar(ctx, null));
     else if (b.dataset.agregarDirectorio) tras(agregar(ctx, JSON.parse(b.dataset.agregarDirectorio)));
@@ -79,7 +80,7 @@ export async function vistaEquipo(ctx) {
     const esAdmin = new Set(admins.map((m) => m.entraId));
     const registrados = new Set(D.equipo.map((p) => p.entraId).filter(Boolean));
     const sinRegistro = miembros.filter((m) => !registrados.has(m.entraId) && !esAdmin.has(m.entraId) && !D.equipo.some((p) => esLaPersona(p, m.upn) || esLaPersona(p, m.email)));
-    if (sinRegistro.length) {
+    if (sinRegistro.length && cambia) {
       main.querySelector('[data-sin-registro]').hidden = false;
       main.querySelector('[data-lista-sinreg]').innerHTML = sinRegistro.map((m) => `<div class="espera"><div class="espera__txt"><b>${esc(m.nombre)}</b><span>${esc(m.email || m.upn)}</span></div>
         <button type="button" class="btn" data-agregar-directorio="${esc(JSON.stringify(m))}">Agregar al equipo</button></div>`).join('');
