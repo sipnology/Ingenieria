@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Motor de avisos. Lo corre GitHub Actions (ver .github/workflows/avisos.yml).
 //
-//   node avisos/enviar-avisos.mjs --modo=eventos|mediodia|diario|semanal [--simular] [--demo]
+//   node avisos/enviar-avisos.mjs --modo=auto|eventos|mediodia|diario|semanal [--simular] [--demo]
 //
+//   auto       lo que usa el horario programado: decide por la hora local qué toca y qué quedó pendiente
 //   --simular  evalúa y muestra los avisos sin enviarlos ni registrarlos
 //   --demo     usa los datos de ejemplo (no se conecta a Microsoft 365); implica --simular
 //
@@ -18,7 +19,7 @@ import { crearGraph } from '../src/graph.js';
 import { crearSharePoint } from '../src/sharepoint.js';
 import { LISTAS } from '../src/schema.js';
 import {
-  evaluarAlertas, fechaLocal, actividadDeItem, integranteDeItem, configuracionEfectiva, solicitudDeItem, MODOS,
+  evaluarAlertas, modosDebidos, fechaLocal, actividadDeItem, integranteDeItem, configuracionEfectiva, solicitudDeItem, MODOS,
   categoriaDeItem, clienteDeItem, proyectoDeItem, camposDeSolicitud, camposDeAviso,
 } from '../src/logic.js';
 import { semillaDemo } from '../src/demo-data.js';
@@ -69,6 +70,7 @@ async function cargarDatos(sp) {
     solicitudes: sols.map((i) => solicitudDeItem(i, TZ)),
     config: configuracionEfectiva(guardada),
     enviados: new Set(notif.map((i) => i.fields.Title)),
+    idCorrida: cfg.find((i) => i.fields.Title === 'ultimaCorrida')?.id || null,
   };
 }
 
@@ -77,7 +79,7 @@ async function encolar(sp, aviso, canales, appUrl, hoy) {
   const { asunto, html } = correo(aviso, appUrl, hoy);
   await sp.crear(LISTAS.notificaciones, camposDeAviso({
     llave: aviso.llave, regla: aviso.regla, actividadId: aviso.actividad?.id ?? null, destinatario: aviso.destinatario.email,
-    asunto, html, tarjeta: canales.includes('teams') ? tarjetaTeams(aviso, appUrl) : null,
+    asunto, html, tarjeta: canales.includes('teams') ? tarjetaTeams(aviso, appUrl, hoy) : null,
     enviarTeams: canales.includes('teams'), enviarCorreo: canales.includes('correo'),
   }));
 }
@@ -94,8 +96,17 @@ async function principal() {
     datos = await cargarDatos(sp);
   }
 
-  const avisos = evaluarAlertas({ hoy, modo: MODO, ...datos });
-  console.log(`[${new Date().toISOString()}] modo=${MODO} hoy=${hoy} actividades=${datos.actividades.length} avisos=${avisos.length}${SIMULAR ? ' (simulación)' : ''}`);
+  const hora = Number(new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
+  const modos = MODO === 'auto' ? modosDebidos({ hoy, hora, feriados: datos.config.diasFeriados, enviados: datos.enviados }) : [MODO];
+  const avisos = [];
+  for (const modo of modos) {
+    for (const a of evaluarAlertas({ hoy, ...datos, modo })) {
+      if (datos.enviados.has(a.llave)) continue;
+      datos.enviados.add(a.llave);
+      avisos.push(a);
+    }
+  }
+  console.log(`[${new Date().toISOString()}] modo=${MODO}${MODO === 'auto' ? `(${modos.join('+') || 'fuera de horario'})` : ''} hoy=${hoy} hora=${hora} actividades=${datos.actividades.length} avisos=${avisos.length}${SIMULAR ? ' (simulación)' : ''}`);
   if (avisos.length > MAX_AVISOS) console.warn(`Hay ${avisos.length} avisos; solo se envían ${MAX_AVISOS} en esta corrida.`);
 
   if (SIMULAR) {
@@ -117,6 +128,12 @@ async function principal() {
     }
   }
   console.log(`Listo: ${Math.min(avisos.length, MAX_AVISOS) - fallidos} avisos en la cola, ${fallidos} con error.`);
+  // Marca de vida: la plataforma avisa al director si el motor deja de correr
+  try {
+    const f = { Title: 'ultimaCorrida', Valor: JSON.stringify({ cuando: new Date().toISOString(), avisos: Math.min(avisos.length, MAX_AVISOS) - fallidos, fallidos }) };
+    if (datos.idCorrida) await sp.actualizar(LISTAS.configuracion, datos.idCorrida, f);
+    else await sp.crear(LISTAS.configuracion, f);
+  } catch (e) { console.warn(`No se pudo registrar la corrida: ${e.message}`); }
   return fallidos ? 1 : 0;
 }
 
