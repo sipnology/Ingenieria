@@ -27,6 +27,21 @@ const estado = {
 let repo = null;
 let main = null;
 
+/** Pruebas y registros del diagnóstico compartido (portal/diagnostico.js). Lo ven los directores y los administradores de las plataformas. */
+let tokenGraph = null;
+const diagnostico = () => ({
+  sitio: CONFIG.sitio.ruta, token: () => tokenGraph(), ve: estado.esDirector || undefined,
+  pruebas: [
+    { n: 'Actividades y equipo', f: async () => { if (estado.errorCarga) throw new Error('No se pudieron leer las listas de SharePoint.'); return `${estado.datos.actividades.length} actividades y ${estado.datos.equipo.length} personas leídas.`; } },
+    { n: 'Revisión automática de avisos', f: async () => {
+      const c = estado.datos.config?.ultimaCorrida; if (!c?.cuando) return ['av', 'Todavía no hay ninguna revisión registrada.'];
+      const min = Math.round((Date.now() - new Date(c.cuando)) / 6e4), h = new Date().getHours(), d = new Date().getDay(), habil = d > 0 && d < 6 && h >= 8 && h < 21;
+      const t = `Última: ${new Date(c.cuando).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })}.`;
+      return habil && min > 60 ? ['mal', `${t} Lleva más de una hora detenida. Revisa en Power Automate «Seguimiento Ingenieria - Motor de avisos».`] : t;
+    } },
+  ],
+});
+
 /** Respaldo de los avisos: con el director dentro, la plataforma manda lo pendiente si el proceso automático lleva más de una hora sin correr. */
 async function respaldarAvisos() {
   if (estado.demo || !estado.esDirector || estado.errorCarga) return;
@@ -138,7 +153,7 @@ function dibujarMarco() {
     <nav class="abajo" aria-label="Principal"><a href="#/" data-ruta="">${icono('tablero')}Tablero</a><a href="#/actividades" data-ruta="actividades">${icono('actividades')}Actividades</a>
       ${estado.esDirector ? `<a href="#/indicadores" data-ruta="indicadores">${icono('indicadores')}Indicadores</a>` : `<a href="#/nueva" data-ruta="nueva">${icono('nueva')}Nueva</a>`}<button type="button" data-menu>${icono('mas')}Más</button></nav>`;
   main = raiz.querySelector('main');
-  if (!estado.demo) (window.SIPV = window.SIPV || []).push({ app: 'ingenieria', cuenta: u.upn || u.email, nombre: u.nombre, rol: estado.yo ? estado.rol : 'Invitado', jefe: estado.esDirector || estado.rol === 'Líder', el: raiz.querySelector('.usuario'), oculta: [raiz.querySelector('[data-salir]')], salir: () => raiz.querySelector('[data-salir]').click() });
+  if (!estado.demo) (window.SIPV = window.SIPV || []).push({ app: 'ingenieria', cuenta: u.upn || u.email, nombre: u.nombre, rol: estado.yo ? estado.rol : 'Invitado', jefe: estado.esDirector || estado.rol === 'Líder', el: raiz.querySelector('.usuario'), oculta: [raiz.querySelector('[data-salir]')], salir: () => raiz.querySelector('[data-salir]').click(), diag: diagnostico() });
   raiz.querySelector('[data-salir]')?.addEventListener('click', async () => (await import('./auth.js')).cerrarSesion());
   raiz.querySelector('[data-actualizar]').addEventListener('click', () => {
     if (estado.sucio && !window.confirm('Tienes cambios sin guardar. ¿Actualizar de todos modos?')) return;
@@ -215,6 +230,7 @@ async function arrancar() {
     const auth = await import('./auth.js');
     estado.usuario = await auth.iniciar();
     if (!estado.usuario) return; // redirigiendo a Entra ID
+    tokenGraph = () => auth.obtenerToken();
     const sp = crearSharePoint(crearGraph((scopes) => auth.obtenerToken(scopes)), CONFIG.sitio);
     const spConfiguracion = crearSharePoint(crearGraph(() => auth.obtenerToken(auth.SCOPES_CONFIGURACION)), CONFIG.sitio);
     const graphDirectorio = crearGraph(() => auth.obtenerToken(auth.SCOPES_DIRECTORIO));
