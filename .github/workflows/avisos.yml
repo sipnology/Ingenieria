@@ -5,8 +5,8 @@ on:
   schedule:
     # GitHub retrasa u omite horarios (sobre todo en punto y a la media). Por eso cada corrida usa --modo=auto:
     # revisa qué toca según la hora de México y manda lo que haya quedado pendiente, sin repetir.
-    - cron: '7,22,37,52 13-23 * * 1-5'   # 7:07–17:52 lun–vie
-    - cron: '7,37 0-2 * * 2-6'           # 18:07–20:37 lun–vie
+    - cron: '11,26,41,56 13-23 * * 1-5'   # 7:11–17:56 lun–vie
+    - cron: '11,41 0-2 * * 2-6'            # 18:11–20:41 lun–vie
   workflow_dispatch:
     inputs:
       modo:
