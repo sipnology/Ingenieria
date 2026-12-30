@@ -31,3 +31,19 @@ export function correoAutorizacion({ actividad: a, solicitud: s, appUrl }) {
   </table></td></tr></table></body></html>`;
   return { asunto, html };
 }
+
+/** Recordatorio que el director manda desde el detalle de una actividad. */
+export function correoRecordatorio({ actividad: a, de, mensaje, appUrl }) {
+  const asunto = `${de} te pide un avance: ${a.titulo}`;
+  const liga = `${appUrl.replace(/#.*$/, '')}#/actividad/${a.id}`;
+  const html = `<!doctype html><html lang="es"><body style="margin:0;background:#FBF8F4;font-family:Segoe UI,Arial,sans-serif;color:#211A18">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FBF8F4"><tr><td align="center" style="padding:24px 12px">
+  <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;background:#FFFFFF;border:1px solid #E8DFD7;border-radius:12px">
+    <tr><td style="background:#211A18;color:#FBF8F4;padding:14px 24px;border-radius:12px 12px 0 0;font-weight:700">Sipnology <span style="color:#D9CFC7;font-weight:400">· Seguimiento Ingeniería</span></td></tr>
+    <tr><td style="padding:24px"><h1 style="margin:0 0 12px;font-size:20px;line-height:1.3">${esc(a.titulo)}</h1>
+      <p style="margin:0 0 6px;font-size:14px;color:#695B55">${esc([a.cliente, a.proyecto].filter(Boolean).join(' · ') || 'Sin cliente')} · Compromiso: ${esc(fechaLarga(a.fechaCompromiso))} · Avance: ${Math.round(a.avance)}%</p>
+      <div style="margin:16px 0 0;padding:12px 14px;background:#F6EFE9;border-radius:8px;font-size:14px;white-space:pre-line"><b>${esc(de)}:</b> ${esc(mensaje)}</div>
+      <p style="margin:24px 0 0"><a href="${esc(liga)}" style="display:inline-block;background:#F2682A;color:#211A18;text-decoration:none;font-weight:800;font-size:16px;padding:14px 28px;border-radius:8px">Registrar avance</a></p>
+    </td></tr></table></td></tr></table></body></html>`;
+  return { asunto, html };
+}

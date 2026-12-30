@@ -310,7 +310,53 @@ export function horasEstaSemana(a, hoy) {
   return restantes / semanas;
 }
 
-export function cargaPorPersona(actividades, equipo, hoy, capacidadDefecto = 40) {
+/** Horas de una actividad en la semana que empieza `n` semanas después de la actual (n = 0 es esta semana). */
+export function horasEnSemana(a, hoy, n) {
+  if (n === 0) return horasEstaSemana(a, hoy);
+  if (!estaAbierta(a) || !a.fechaCompromiso || a.fechaCompromiso < hoy) return 0; // vencidas o sin fecha: todo cuenta esta semana
+  const lunes = sumarDias(inicioSemana(hoy), 7 * n);
+  const inicio = a.fechaInicio && a.fechaInicio > hoy ? a.fechaInicio : hoy;
+  if (inicioSemana(a.fechaCompromiso) < lunes || inicioSemana(inicio) > lunes) return 0;
+  const semanas = Math.max(1, Math.round(diasNaturales(inicioSemana(inicio), inicioSemana(a.fechaCompromiso)) / 7) + 1);
+  return horasRestantes(a) / semanas;
+}
+
+/** Carga prevista por persona para las próximas `semanas` semanas. */
+export function cargaPorSemana(actividades, equipo, hoy, capacidadDefecto = 40, semanas = 4) {
+  return equipo.filter((p) => p.activo && p.rol !== 'Director').map((p) => {
+    const suyas = actividades.filter((a) => a.responsableEmail === p.email);
+    const capacidad = p.capacidadHoras ?? capacidadDefecto;
+    return { email: p.email, nombre: p.nombre, area: p.area, capacidad,
+      semanas: Array.from({ length: semanas }, (_, n) => {
+        const horas = Math.round(suyas.reduce((t, a) => t + horasEnSemana(a, hoy, n), 0) * 10) / 10;
+        return { lunes: sumarDias(inicioSemana(hoy), 7 * n), horas, porcentaje: capacidad ? horas / capacidad : 0 };
+      }) };
+  });
+}
+
+/** Cerradas a tiempo contra la fecha compromiso vigente. */
+export function cumplimiento(actividades) {
+  const c = actividades.filter((a) => a.estatus === 'Completada' && a.fechaCompletada && a.fechaCompromiso);
+  const aTiempo = c.filter((a) => a.fechaCompletada <= a.fechaCompromiso).length;
+  return { total: c.length, aTiempo, porcentaje: c.length ? Math.round((aTiempo / c.length) * 100) : null };
+}
+
+/** Días hábiles desde la última actualización de una actividad abierta. */
+export function diasSinActualizar(a, hoy, feriados = [], tz) {
+  const d = estaAbierta(a) && a.ultimaActualizacion ? fechaLocal(a.ultimaActualizacion, tz) : null;
+  return d ? Math.max(0, diasHabiles(d, hoy, feriados)) : 0;
+}
+
+/** Descansos obligatorios de la Ley Federal del Trabajo (art. 74), sin el cambio de Poder Ejecutivo. */
+export function feriadosOficiales(anio) {
+  const lunesN = (mes, n) => {
+    const primero = `${anio}-${String(mes).padStart(2, '0')}-01`;
+    return sumarDias(primero, ((8 - diaSemana(primero)) % 7) + 7 * (n - 1));
+  };
+  return [`${anio}-01-01`, lunesN(2, 1), lunesN(3, 3), `${anio}-05-01`, `${anio}-09-16`, lunesN(11, 3), `${anio}-12-25`];
+}
+
+export function cargaPorPersona(actividades, equipo, hoy, capacidadDefecto = 40, feriados = []) {
   const filas = new Map();
   for (const p of equipo.filter((x) => x.activo && x.rol !== 'Director')) {
     filas.set(p.email, { email: p.email, nombre: p.nombre, area: p.area, capacidad: p.capacidadHoras ?? capacidadDefecto, horas: 0, abiertas: 0, vencenSemana: 0, bloqueadas: 0, enRiesgo: 0 });
@@ -326,7 +372,7 @@ export function cargaPorPersona(actividades, equipo, hoy, capacidadDefecto = 40)
     f.abiertas += 1;
     if (a.fechaCompromiso && a.fechaCompromiso <= fin) f.vencenSemana += 1;
     if (a.estatus === 'Bloqueada') f.bloqueadas += 1;
-    if (enRiesgo(a, hoy)) f.enRiesgo += 1;
+    if (enRiesgo(a, hoy, feriados)) f.enRiesgo += 1;
   }
   return [...filas.values()]
     .map((f) => ({ ...f, horas: Math.round(f.horas * 10) / 10, porcentaje: f.capacidad ? f.horas / f.capacidad : 0, sobrecarga: f.capacidad > 0 && f.horas > f.capacidad }))
@@ -445,7 +491,19 @@ const REGLAS_POR_MODO = {
   diario: ['accionDirector', 'accionRespondida', 'solicitudFecha', 'fechaResuelta', 'vencida', 'sinActualizar', 'sobrecarga'],
   semanal: ['resumenSemanal'],
 };
-export const MODOS = Object.keys(REGLAS_POR_MODO);
+export const MODOS = [...Object.keys(REGLAS_POR_MODO), 'auto'];
+
+/**
+ * Qué corridas tocan según la hora local. GitHub retrasa u omite horarios programados, así que cada corrida revisa
+ * todo lo que ya debió salir; las llaves de `enviados` evitan repetir.
+ * El resumen sale el primer día hábil de la semana desde las 7:00 y, si no pudo, en la siguiente corrida hábil.
+ */
+export function modosDebidos({ hoy, hora, feriados = [], enviados = new Set() }) {
+  if (!esHabil(hoy, feriados) || hora < 7 || hora >= 21) return [];
+  const semana = semanaISO(hoy);
+  const yaSalio = [...enviados].some((k) => k.startsWith(`resumen:${semana}|`));
+  return [...(yaSalio ? [] : ['semanal']), hora >= 9 ? 'diario' : 'eventos', ...(hora >= 12 ? ['mediodia'] : [])];
+}
 
 /**
  * Evalúa las reglas y devuelve los avisos pendientes de enviar: uno por destinatario.
@@ -543,7 +601,7 @@ export function evaluarAlertas({ hoy, actividades, equipo, solicitudes = [], con
   }
   if (activa('resumenSemanal')) {
     const kpi = indicadores(actividades, hoy, feriados);
-    const carga = cargaPorPersona(actividades, equipo, hoy, cfg.capacidadDefecto);
+    const carga = cargaPorPersona(actividades, equipo, hoy, cfg.capacidadDefecto, feriados);
     const semana = semanaISO(hoy);
     const lunes = inicioSemana(hoy);
     if (R.resumenSemanal.director) {
@@ -553,12 +611,14 @@ export function evaluarAlertas({ hoy, actividades, equipo, solicitudes = [], con
         avisos.push({ regla: 'resumenSemanal', canal: R.resumenSemanal.canal, actividad: null, llave, destinatario: { ...d, paraDirector: true }, tipoResumen: 'director',
           resumen: {
             kpi, carga,
+            previsto: cargaPorSemana(actividades, equipo, hoy, cfg.capacidadDefecto),
+            proximas: abiertas.filter((a) => a.fechaCompromiso && a.fechaCompromiso >= hoy && a.fechaCompromiso <= sumarDias(hoy, 7)).sort((a, b) => a.fechaCompromiso.localeCompare(b.fechaCompromiso)),
             completadasSemanaPasada: actividades.filter((a) => a.estatus === 'Completada' && a.fechaCompletada && a.fechaCompletada >= sumarDias(lunes, -7) && a.fechaCompletada < lunes).length,
-            vencidas: abiertas.filter((a) => a.fechaCompromiso && a.fechaCompromiso < hoy),
+            vencidas: abiertas.filter((a) => a.fechaCompromiso && a.fechaCompromiso < hoy).sort((a, b) => a.fechaCompromiso.localeCompare(b.fechaCompromiso)),
             director: abiertas.filter((a) => accionPendiente(a) && a.accionDe === 'Director'),
             solicitudes: solicitudes.filter((x) => x.estatus === 'Pendiente').map((x) => ({ ...x, actividad: porId.get(x.actividadId) })).filter((x) => x.actividad),
           },
-          asunto: `Ingeniería · semana ${semana.slice(-2)} · ${kpi.vencidas} vencidas, ${kpi.requierenDirector} te esperan`, etiqueta: 'RESUMEN SEMANAL' });
+          asunto: `Tablero de Ingeniería · semana ${semana.slice(-2)} · ${kpi.vencidas} vencida${kpi.vencidas === 1 ? '' : 's'}, ${kpi.requierenDirector + solicitudes.filter((x) => x.estatus === 'Pendiente' && porId.has(x.actividadId)).length} por resolver`, etiqueta: 'RESUMEN SEMANAL' });
       }
     }
     if (R.resumenSemanal.responsable) {
@@ -567,7 +627,7 @@ export function evaluarAlertas({ hoy, actividades, equipo, solicitudes = [], con
         const llave = `resumen:${semana}|${p.email}`;
         if (!mias.length || enviados.has(llave)) continue;
         avisos.push({ regla: 'resumenSemanal', canal: R.resumenSemanal.canal, actividad: null, llave, destinatario: { ...persona(p.email, p.nombre), paraDirector: false }, tipoResumen: 'personal',
-          resumen: { mias, carga: carga.find((x) => x.email === p.email) }, asunto: `Tu semana en Ingeniería · ${mias.length} actividades abiertas`, etiqueta: 'TU SEMANA' });
+          resumen: { mias, vencidas: mias.filter((a) => a.fechaCompromiso && a.fechaCompromiso < hoy).length, semana: mias.filter((a) => a.fechaCompromiso && a.fechaCompromiso >= hoy && a.fechaCompromiso <= finSemana(hoy)).length, carga: carga.find((x) => x.email === p.email) }, asunto: `Tu semana en Ingeniería · ${mias.length} actividades abiertas`, etiqueta: 'TU SEMANA' });
       }
     }
   }

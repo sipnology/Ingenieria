@@ -39,6 +39,7 @@ export async function iniciar() {
   return { nombre: cuenta.name || cuenta.username, email: upn, upn, entraId: cuenta.localAccountId || cuenta.idTokenClaims?.oid || '' };
 }
 
+let interactiva = null;
 export async function obtenerToken(scopes = SCOPES) {
   try {
     const r = await pca.acquireTokenSilent({ scopes, account: cuenta });
@@ -46,13 +47,16 @@ export async function obtenerToken(scopes = SCOPES) {
   } catch (e) {
     if (e instanceof msal.InteractionRequiredAuthError || e?.errorCode === 'consent_required' || e?.errorCode === 'interaction_required') {
       // Primero una ventana emergente (no se pierde lo que estabas haciendo); si el navegador la bloquea, redirección
+      // Varias lecturas pueden toparse a la vez con la sesión vencida: todas esperan la misma ventana
+      if (interactiva) { await interactiva.catch(() => {}); return (await pca.acquireTokenSilent({ scopes, account: cuenta })).accessToken; }
       try {
-        return (await pca.acquireTokenPopup({ scopes, account: cuenta })).accessToken;
+        interactiva = pca.acquireTokenPopup({ scopes, account: cuenta });
+        return (await interactiva).accessToken;
       } catch (e2) {
         if (e2?.errorCode !== 'popup_window_error' && e2?.errorCode !== 'empty_window_error') throw e2;
         await pca.acquireTokenRedirect({ scopes, account: cuenta, redirectStartPage: location.href });
         return new Promise(() => {}); // el navegador sale hacia Entra ID
-      }
+      } finally { interactiva = null; }
     }
     throw e;
   }
