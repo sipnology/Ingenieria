@@ -8,13 +8,13 @@ Plataforma para que el equipo de Ingeniería (Preventa, Implementación y, próx
 
 | Pantalla | Para qué |
 |---|---|
-| **Tablero · Equipo** | Indicadores, peticiones al director (con respuesta en un clic), próximas fechas compromiso, carga semanal por persona y lo que espera a otras áreas. Filtro por área. |
+| **Tablero · Equipo** | Indicadores, peticiones al director (con respuesta en un clic), próximas fechas compromiso, carga semanal y de las próximas 4 semanas por persona, y lo que espera a otras áreas. Filtro por área. |
 | **Tablero · Mi semana** | Lo que requiere atención de cada ingeniero, sus actividades, su carga y lo que espera de otros. |
-| **Actividades** | Todo el equipo en tablero por estatus o en lista, con búsqueda y filtros. |
+| **Actividades** | Todo el equipo en tablero por estatus (se arrastran las tarjetas propias), lista o calendario, con búsqueda, filtros y descarga CSV. |
 | **Nueva / editar actividad** | Área → categoría, cliente → oportunidad/proyecto (de catálogos) y horas. Mover la fecha compromiso pide justificación y autorización del director. |
 | **Autorizar** | A donde lleva el botón "Autorizar" del correo: la actividad, la justificación y la decisión. |
-| **Detalle** | Datos, petición y respuesta, cambio de fecha pendiente, registrar avance, completar o reabrir, bitácora. |
-| **Indicadores** | Cantidad de actividades y horas por tipo de actividad, persona y cliente/proyecto, por periodo; descarga CSV. |
+| **Detalle** | Datos, petición y respuesta, cambio de fecha pendiente, registrar avance, completar o reabrir, duplicar, pedir avance (director), copiar liga, bitácora. |
+| **Indicadores** | Cantidad de actividades y horas por tipo de actividad, persona y cliente/proyecto, por periodo; porcentaje entregado a tiempo; descarga CSV. |
 | **Catálogos** (director y líderes) | Categorías por área, clientes y oportunidades/proyectos: alta, edición, baja y carga masiva. |
 | **Equipo** (director) | Altas desde el directorio de Entra ID (entran al grupo del sitio) y bajas por rotación con reasignación de actividades. |
 | **Alertas** (director) | Reglas, destinatarios (dueño/director), canal (Teams/correo), feriados y registro de avisos. |
@@ -35,6 +35,21 @@ src/
   vistas/          pantallas
 avisos/            motor de avisos (Node 22, sin dependencias)
 ```
+
+## Avisos y resumen semanal
+
+- `.github/workflows/avisos.yml` corre cada 15 a 30 minutos con `--modo=auto`: decide por la hora de México qué toca y manda lo pendiente sin repetir. No envía en fines de semana ni feriados.
+- El resumen del tablero sale el primer día hábil de la semana desde las 7:00, por correo y Teams. Si no pudo salir, va en la siguiente corrida.
+- GitHub apaga los horarios tras 60 días sin cambios en el repositorio; el último paso lo vuelve a habilitar en cada corrida.
+- Cada corrida deja su hora en la lista Configuracion (`ultimaCorrida`). Si pasan 2 días hábiles sin correr, el tablero se lo avisa al director.
+
+## Inicio de sesión desde el portal
+
+`index.html` carga `/portal/sso.js` justo después de MSAL. Si se sube una versión hecha a partir de un archivo viejo, hay que conservar esa línea y `frame-src 'self'` en la CSP.
+
+## Volver a la versión anterior
+
+`respaldo/Ingenieria-29dic2026.zip` tiene la versión previa al rediseño. Descomprimir y subir su contenido a la raíz del repositorio.
 
 ## Empezar
 
