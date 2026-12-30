@@ -1,12 +1,8 @@
 name: Avisos de Ingeniería
 
-# Horarios en UTC. Ciudad de México = UTC-6 todo el año (sin horario de verano).
+# El horario automático vive en Power Automate desde el 30-dic-2026 (flujo «Seguimiento Ingenieria - Motor de avisos»):
+# GitHub omitía la mayoría de las corridas y apagaba el proceso. Esto queda solo para correrlo a mano en una emergencia.
 on:
-  schedule:
-    # GitHub retrasa u omite horarios (sobre todo en punto y a la media). Por eso cada corrida usa --modo=auto:
-    # revisa qué toca según la hora de México y manda lo que haya quedado pendiente, sin repetir.
-    - cron: '11,26,41,56 13-23 * * 1-5'   # 7:11–17:56 lun–vie
-    - cron: '11,41 0-2 * * 2-6'            # 18:11–20:41 lun–vie
   workflow_dispatch:
     inputs:
       modo:
@@ -61,17 +57,3 @@ jobs:
           SP_RUTA: ${{ vars.SP_RUTA }}
           APP_URL: ${{ vars.APP_URL }}
         run: node avisos/enviar-avisos.mjs --modo=${{ steps.modo.outputs.modo }} ${{ steps.modo.outputs.extra }}
-
-  # GitHub apaga los procesos programados tras 60 días sin cambios en el repositorio (pasó el 25-dic-2026).
-  # Volver a habilitarlo en cada corrida reinicia ese plazo.
-  mantener-activo:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      actions: write
-    steps:
-      - name: Mantener activo el horario
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/avisos.yml/enable"
