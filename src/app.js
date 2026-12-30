@@ -127,7 +127,7 @@ function dibujarMarco() {
     <nav class="abajo" aria-label="Principal"><a href="#/" data-ruta="">${icono('tablero')}Tablero</a><a href="#/actividades" data-ruta="actividades">${icono('actividades')}Actividades</a>
       ${estado.esDirector ? `<a href="#/indicadores" data-ruta="indicadores">${icono('indicadores')}Indicadores</a>` : `<a href="#/nueva" data-ruta="nueva">${icono('nueva')}Nueva</a>`}<button type="button" data-menu>${icono('mas')}Más</button></nav>`;
   main = raiz.querySelector('main');
-  if (!estado.demo) (window.SIPV = window.SIPV || []).push({ app: 'ingenieria', cuenta: u.upn || u.email, nombre: u.nombre, rol: perfil, el: raiz.querySelector('.usuario') });
+  if (!estado.demo) (window.SIPV = window.SIPV || []).push({ app: 'ingenieria', cuenta: u.upn || u.email, nombre: u.nombre, rol: estado.yo ? estado.rol : 'Invitado', jefe: estado.esDirector || estado.rol === 'Líder', el: raiz.querySelector('.usuario'), oculta: [raiz.querySelector('[data-salir]')], salir: () => raiz.querySelector('[data-salir]').click() });
   raiz.querySelector('[data-salir]')?.addEventListener('click', async () => (await import('./auth.js')).cerrarSesion());
   raiz.querySelector('[data-actualizar]').addEventListener('click', () => {
     if (estado.sucio && !window.confirm('Tienes cambios sin guardar. ¿Actualizar de todos modos?')) return;
