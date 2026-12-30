@@ -24,7 +24,7 @@ Plataforma para que el equipo de Ingeniería (Preventa, Implementación y, próx
 - **App web estática** en GitHub Pages, sin servidor ni paso de compilación (`index.html`, `src/`, `assets/`).
 - **Inicio de sesión** con Entra ID (MSAL 4, incluido en `assets/vendor`).
 - **Datos** en listas de SharePoint, vía Microsoft Graph con los permisos de cada usuario.
-- **Avisos**: un proceso programado los deja en una cola de SharePoint y un flujo de Power Automate (conectores estándar) los entrega por Teams y correo. Solo al dueño de la actividad y al director.
+- **Avisos**: un flujo de Power Automate los deja en una cola de SharePoint y un flujo de Power Automate (conectores estándar) los entrega por Teams y correo. Solo al dueño de la actividad y al director.
 
 ```
 src/
@@ -38,11 +38,12 @@ avisos/            motor de avisos (Node 22, sin dependencias)
 
 ## Avisos y resumen semanal
 
-- `.github/workflows/avisos.yml` corre cada 15 a 30 minutos con `--modo=auto`: decide por la hora de México qué toca y manda lo pendiente sin repetir. No envía en fines de semana ni feriados.
-- El resumen del tablero sale el primer día hábil de la semana desde las 7:00, por correo y Teams. Si no pudo salir, va en la siguiente corrida.
-- GitHub apaga los horarios tras 60 días sin cambios en el repositorio; el trabajo `mantener-activo` lo vuelve a habilitar en cada corrida.
-- **Respaldo desde la plataforma (V2.4):** GitHub omite muchos horarios. Con el director dentro, al abrir y cada 15 minutos, la plataforma envía lo pendiente si nadie ha revisado en la última hora (`src/motor.js`, el mismo motor). Aparta turno en Configuracion (`turnoRespaldo`) para que dos pestañas no repitan.
-- Cada corrida deja su hora en la lista Configuracion (`ultimaCorrida`; `github` = última corrida de GitHub). Si pasan 2 días hábiles sin correr, el tablero se lo avisa al director.
+- **Proceso automático:** flujo de Power Automate «Seguimiento Ingenieria - Motor de avisos», cada 15 minutos de 7:05 a 20:50, lunes a viernes, hora de México. Lee las listas, aplica las reglas con un script de Excel (Office Scripts) y deja los avisos en la lista Notificaciones. No envía en feriados ni repite.
+- **Entrega:** flujo «Seguimiento Ingenieria - Entrega de avisos», por Teams y correo.
+- El script se genera de `src/logic.js` y `src/mensajes.js`. Si cambias una regla o un mensaje, vuelve a generarlo y súbelo: la plataforma y el flujo deben usar lo mismo.
+- **Respaldo:** si el flujo lleva más de una hora sin correr, la plataforma envía lo pendiente cuando el director la abre (`src/motor.js`).
+- Cada corrida deja su hora en la lista Configuracion (`ultimaCorrida`). Si pasan 2 días hábiles sin correr, el tablero se lo avisa al director.
+- `.github/workflows/avisos.yml` ya no tiene horario; sirve para correrlo a mano.
 
 ## Inicio de sesión desde el portal
 
