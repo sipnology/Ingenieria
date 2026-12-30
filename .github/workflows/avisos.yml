@@ -22,10 +22,9 @@ on:
 permissions:
   id-token: write   # token OIDC para la credencial federada con Entra ID
   contents: read
-  actions: write    # para renovar la vigencia del horario (ver último paso)
 
 concurrency:
-  group: avisos
+  group: avisos-ingenieria
   cancel-in-progress: false
 
 jobs:
@@ -63,10 +62,15 @@ jobs:
           APP_URL: ${{ vars.APP_URL }}
         run: node avisos/enviar-avisos.mjs --modo=${{ steps.modo.outputs.modo }} ${{ steps.modo.outputs.extra }}
 
-      # GitHub apaga los procesos programados tras 60 días sin cambios en el repositorio (pasó el 25-dic-2026).
-      # Volver a habilitarlo en cada corrida reinicia ese plazo.
+  # GitHub apaga los procesos programados tras 60 días sin cambios en el repositorio (pasó el 25-dic-2026).
+  # Volver a habilitarlo en cada corrida reinicia ese plazo.
+  mantener-activo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
       - name: Mantener activo el horario
-        if: always()
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
