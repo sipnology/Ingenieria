@@ -8,6 +8,7 @@ import {
 } from './logic.js';
 import { correrRespaldo } from './motor.js';
 import { semillaDemo, directorioDemo } from './demo-data.js';
+import { CONFIG } from './config.js';
 
 const ahoraISO = () => new Date().toISOString();
 
@@ -126,6 +127,11 @@ export function repoSharePoint({ sp, tz, spConfiguracion = sp, graphDirectorio }
       const lista = await graphDirectorio.todos(`/groups/${g}/members/microsoft.graph.user?$select=id,displayName,mail,userPrincipalName&$top=999`);
       return lista.map((u) => ({ entraId: u.id, nombre: u.displayName, email: (u.mail || '').toLowerCase(), upn: (u.userPrincipalName || '').toLowerCase() }));
     },
+    /** Administradores de las plataformas: grupo de Entra, aparte de la lista Equipo. */
+    async administradores() {
+      const lista = await graphDirectorio.todos(`/groups/${CONFIG.grupoAdministradores}/members/microsoft.graph.user?$select=id,displayName,mail,userPrincipalName&$top=999`);
+      return lista.map((u) => ({ entraId: u.id, nombre: u.displayName, email: (u.mail || u.userPrincipalName || '').toLowerCase() }));
+    },
     async agregarAlGrupo(entraId) {
       const g = await this.grupoDelSitio();
       if (!g) throw new Error('El sitio no está conectado a un grupo de Microsoft 365; agrega a la persona como miembro del sitio desde SharePoint.');
@@ -221,6 +227,7 @@ export function repoDemo(hoy, usuario) {
       return lento(directorio.filter((d) => d.nombre.toLowerCase().includes(q) || d.email.includes(q)).slice(0, 15));
     },
     miembrosDelGrupo: () => lento(directorio.filter((d) => grupo.has(d.entraId))),
+    administradores: () => lento([]),
     async agregarAlGrupo(id) { grupo.add(id); return lento(null); },
     async quitarDelGrupo(id) { grupo.delete(id); return lento(null); },
     async guardarConfig(clave, valor) { s.config[clave] = valor; return lento(null); },

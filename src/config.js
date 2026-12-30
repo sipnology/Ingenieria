@@ -14,6 +14,9 @@ export const CONFIG = {
     ruta: '/sites/Ingenieria',
   },
 
+  // Grupo de Entra «Administradores de plataformas»: administran la plataforma sin ser parte del equipo ni recibir avisos
+  grupoAdministradores: 'cec11d9b-999b-425b-8181-f490c27956c8',
+
   zonaHoraria: 'America/Mexico_City',
 };
 

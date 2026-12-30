@@ -19,7 +19,7 @@ import { vistaAutorizar } from './vistas/autorizar.js';
 
 const raiz = document.getElementById('app');
 const estado = {
-  usuario: null, yo: null, rol: 'Invitado', esDirector: false, demo: false,
+  usuario: null, yo: null, rol: 'Invitado', esDirector: false, administra: false, registra: true, demo: false,
   datos: null, hoy: fechaLocal(new Date(), CONFIG.zonaHoraria), tz: CONFIG.zonaHoraria,
   filtros: { texto: '', area: '', responsable: '', cliente: '', categoria: '', situacion: 'abiertas', vista: 'tablero' },
   areaTablero: '', modoTablero: null, errorCarga: null, sucio: false, cargadoEn: 0,
@@ -30,7 +30,7 @@ let main = null;
 /** Pruebas y registros del diagnóstico compartido (portal/diagnostico.js). Lo ven los directores y los administradores de las plataformas. */
 let tokenGraph = null;
 const diagnostico = () => ({
-  sitio: CONFIG.sitio.ruta, token: () => tokenGraph(), ve: estado.esDirector || undefined,
+  sitio: CONFIG.sitio.ruta, token: () => tokenGraph(), ve: estado.administra || undefined,
   pruebas: [
     { n: 'Actividades y equipo', f: async () => { if (estado.errorCarga) throw new Error('No se pudieron leer las listas de SharePoint.'); return `${estado.datos.actividades.length} actividades y ${estado.datos.equipo.length} personas leídas.`; } },
     { n: 'Revisión automática de avisos', f: async () => {
@@ -67,7 +67,7 @@ const RUTAS = {
   indicadores: vistaIndicadores,
   autorizar: vistaAutorizar,
 };
-const SOLO_DIRECTOR = new Set(['alertas', 'equipo']);
+const SOLO_ADMINISTRA = new Set(['alertas', 'equipo']);
 // Catálogos: todo el equipo (clientes y oportunidades); categorías y bajas, director y líderes
 const DEL_EQUIPO = new Set(['catalogos']);
 
@@ -103,8 +103,13 @@ async function recargar() {
   estado.yo = estado.datos.equipo.find((p) => esLaPersona(p, cuenta)) || null;
   // El correo de la lista Equipo es el que identifica al dueño de las actividades
   if (estado.yo?.email) estado.usuario.email = estado.yo.email;
-  estado.rol = estado.yo?.rol || 'Invitado';
+  // Administrar la plataforma y ser director son cosas distintas: el director (lista Equipo) atiende peticiones y recibe avisos;
+  // el administrador (grupo de Entra) entra a Equipo, Alertas y Catálogos, y no recibe nada
+  const esAdmin = !!estado.usuario.admin;
+  estado.rol = estado.yo?.rol || (esAdmin ? 'Administrador' : 'Invitado');
   estado.esDirector = estado.rol === 'Director';
+  estado.administra = estado.esDirector || esAdmin;
+  estado.registra = !estado.esDirector && !(esAdmin && !estado.yo);
 }
 
 /** Lo que espera a quien entró: peticiones y autorizaciones para el director; vencidas propias para los demás. */
@@ -128,14 +133,14 @@ function dibujarMarco() {
   const n = pendientes();
   const enl = (r, ico, t, num = 0) => `<a href="#/${r}" data-ruta="${r}">${icono(ico)}<span>${t}</span>${num ? `<em title="${estado.esDirector ? 'Requieren tu acción' : 'Tus actividades vencidas'}">${num}</em>` : ''}</a>`;
   const marca = '<img src="assets/logo.png" alt=""><div><b>SIPNOLOGY</b><small>INGENIERÍA</small></div>';
-  const perfil = estado.yo ? `${estado.rol}${estado.yo.area ? ` · ${estado.yo.area}` : ''}` : 'Fuera de la lista Equipo';
+  const perfil = estado.yo ? `${estado.rol}${estado.yo.area ? ` · ${estado.yo.area}` : ''}` : estado.administra ? 'Administrador' : 'Fuera de la lista Equipo';
   raiz.innerHTML = `
     <a class="oculto-visual" href="#contenido">Saltar al contenido</a>
     <aside class="lado"><div class="marca">${marca}</div>
       <nav class="nav" aria-label="Principal">
-        ${enl('', 'tablero', 'Tablero', n)}${enl('actividades', 'actividades', 'Actividades')}${estado.esDirector ? '' : enl('nueva', 'nueva', 'Nueva actividad')}
-        <span class="nav__gr">Consulta</span>${enl('indicadores', 'indicadores', 'Indicadores')}${estado.yo ? enl('catalogos', 'catalogos', 'Catálogos') : ''}
-        ${estado.esDirector ? `<span class="nav__gr">Administración</span>${enl('equipo', 'equipo', 'Equipo')}${enl('alertas', 'alertas', 'Alertas')}` : ''}
+        ${enl('', 'tablero', 'Tablero', n)}${enl('actividades', 'actividades', 'Actividades')}${!estado.registra ? '' : enl('nueva', 'nueva', 'Nueva actividad')}
+        <span class="nav__gr">Consulta</span>${enl('indicadores', 'indicadores', 'Indicadores')}${estado.yo || estado.administra ? enl('catalogos', 'catalogos', 'Catálogos') : ''}
+        ${estado.administra ? `<span class="nav__gr">Administración</span>${enl('equipo', 'equipo', 'Equipo')}${enl('alertas', 'alertas', 'Alertas')}` : ''}
       </nav>
       <a class="lado__portal" href="/portal/">${icono('portal')}Ir al portal</a>
     </aside>
@@ -151,9 +156,9 @@ function dibujarMarco() {
       <span>Ver como: <a href="?demo=director">Director</a> · <a href="?demo=ingeniero">Ingeniero</a></span></div>` : ''}
       <main class="contenido" id="contenido" tabindex="-1"></main></div>
     <nav class="abajo" aria-label="Principal"><a href="#/" data-ruta="">${icono('tablero')}Tablero</a><a href="#/actividades" data-ruta="actividades">${icono('actividades')}Actividades</a>
-      ${estado.esDirector ? `<a href="#/indicadores" data-ruta="indicadores">${icono('indicadores')}Indicadores</a>` : `<a href="#/nueva" data-ruta="nueva">${icono('nueva')}Nueva</a>`}<button type="button" data-menu>${icono('mas')}Más</button></nav>`;
+      ${!estado.registra ? `<a href="#/indicadores" data-ruta="indicadores">${icono('indicadores')}Indicadores</a>` : `<a href="#/nueva" data-ruta="nueva">${icono('nueva')}Nueva</a>`}<button type="button" data-menu>${icono('mas')}Más</button></nav>`;
   main = raiz.querySelector('main');
-  if (!estado.demo) (window.SIPV = window.SIPV || []).push({ app: 'ingenieria', cuenta: u.upn || u.email, nombre: u.nombre, rol: estado.yo ? estado.rol : 'Invitado', jefe: estado.esDirector || estado.rol === 'Líder', el: raiz.querySelector('.usuario'), oculta: [raiz.querySelector('[data-salir]')], salir: () => raiz.querySelector('[data-salir]').click(), diag: diagnostico() });
+  if (!estado.demo) (window.SIPV = window.SIPV || []).push({ app: 'ingenieria', cuenta: u.upn || u.email, nombre: u.nombre, rol: estado.rol, jefe: estado.administra || estado.rol === 'Líder', el: raiz.querySelector('.usuario'), oculta: [raiz.querySelector('[data-salir]')], salir: () => raiz.querySelector('[data-salir]').click(), diag: diagnostico() });
   raiz.querySelector('[data-salir]')?.addEventListener('click', async () => (await import('./auth.js')).cerrarSesion());
   raiz.querySelector('[data-actualizar]').addEventListener('click', () => {
     if (estado.sucio && !window.confirm('Tienes cambios sin guardar. ¿Actualizar de todos modos?')) return;
@@ -189,9 +194,9 @@ async function enrutar() {
   const param = partes[1];
 
   if (estado.errorCarga?.codigo === 'listaNoExiste' && ruta !== 'configuracion') ruta = 'configuracion';
-  if (SOLO_DIRECTOR.has(ruta) && !estado.esDirector) ruta = '';
-  if ((ruta === 'nueva' || ruta === 'duplicar') && estado.esDirector) ruta = 'actividades'; // el director no registra actividades
-  if (DEL_EQUIPO.has(ruta) && !estado.yo) ruta = '';
+  if (SOLO_ADMINISTRA.has(ruta) && !estado.administra) ruta = '';
+  if ((ruta === 'nueva' || ruta === 'duplicar') && !estado.registra) ruta = 'actividades'; // el director y el administrador no registran actividades
+  if (DEL_EQUIPO.has(ruta) && !estado.yo && !estado.administra) ruta = '';
   const vista = RUTAS[ruta] || vistaTablero;
 
   marcarNav(ruta);
@@ -204,7 +209,7 @@ async function enrutar() {
   try {
     if (estado.errorCarga && estado.errorCarga.codigo !== 'listaNoExiste' && ruta !== 'configuracion') {
       const sinAcceso = estado.errorCarga.status === 403 || estado.errorCarga.status === 401;
-      main.innerHTML = `<div class="aviso aviso--error">${sinAcceso ? '<b>Tu cuenta todavía no tiene acceso a Ingeniería.</b><br>Pide al director de Ingeniería que te agregue desde la pantalla Equipo.' : `<b>No se pudieron leer los datos de SharePoint.</b><br>${esc(mensajeError(estado.errorCarga))}`}</div>
+      main.innerHTML = `<div class="aviso aviso--error">${sinAcceso ? '<b>Tu cuenta todavía no tiene acceso a Ingeniería.</b><br>Pide al director o a un administrador que te agregue desde la pantalla Equipo.' : `<b>No se pudieron leer los datos de SharePoint.</b><br>${esc(mensajeError(estado.errorCarga))}`}</div>
         <div class="acciones"><button class="btn btn--oscuro" type="button" data-reintentar>Reintentar</button></div>`;
       main.querySelector('[data-reintentar]').addEventListener('click', async () => { await recargar(); dibujarMarco(); enrutar(); });
       return;
