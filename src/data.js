@@ -6,6 +6,7 @@ import {
   actividadDeItem, camposDeActividad, integranteDeItem, camposDeIntegrante, bitacoraDeItem, configuracionEfectiva,
   categoriaDeItem, clienteDeItem, proyectoDeItem, solicitudDeItem, camposDeSolicitud, camposDeAviso,
 } from './logic.js';
+import { correrRespaldo } from './motor.js';
 import { semillaDemo, directorioDemo } from './demo-data.js';
 
 const ahoraISO = () => new Date().toISOString();
@@ -81,6 +82,9 @@ export function repoSharePoint({ sp, tz, spConfiguracion = sp, graphDirectorio }
     async encolarAviso(a) {
       await sp.crear(LISTAS.notificaciones, camposDeAviso(a));
     },
+
+    /** Si GitHub no ha corrido, manda desde aquí los avisos pendientes. Regresa null si no hacía falta. */
+    respaldoAvisos: () => correrRespaldo(sp, { tz, appUrl: location.origin + location.pathname }),
 
     /* ── Catálogos ── */
     async guardarCatalogo(tipo, x) {

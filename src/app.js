@@ -27,6 +27,17 @@ const estado = {
 let repo = null;
 let main = null;
 
+/** Respaldo de los avisos: con el director dentro, la plataforma manda lo pendiente si GitHub lleva más de una hora sin correr. */
+async function respaldarAvisos() {
+  if (estado.demo || !estado.esDirector || estado.errorCarga) return;
+  try {
+    const r = await repo.respaldoAvisos();
+    if (!r) return;
+    if (estado.datos.config) estado.datos.config.ultimaCorrida = r.corrida;
+    if (r.enviados) toast(r.enviados === 1 ? 'Se envió 1 aviso pendiente' : `Se enviaron ${r.enviados} avisos pendientes`);
+  } catch (e) { console.warn('Respaldo de avisos:', e); }
+}
+
 const RUTAS = {
   '': vistaTablero,
   actividades: vistaActividades,
@@ -221,6 +232,8 @@ async function arrancar() {
   });
   window.addEventListener('hashchange', enrutar);
   await enrutar();
+  respaldarAvisos();
+  setInterval(respaldarAvisos, 15 * 60000);
 }
 
 // La confirmación silenciosa de la sesión abre esta misma página en un marco oculto: ahí no se arranca nada
