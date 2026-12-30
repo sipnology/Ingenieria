@@ -39,7 +39,7 @@ test('envía lo pendiente, registra el origen y no repite', () => enHora('2026-1
   assert.equal(r.fallidos, 0);
   assert.equal(r.enviados, 1); // resumen semanal del director
   assert.equal(r.corrida.origen, 'plataforma');
-  assert.equal(r.corrida.github, '2026-12-25T19:32:00Z'); // sigue visible que GitHub está detenido
+  assert.equal(r.corrida.auto, '2026-12-25T19:32:00Z'); // sigue visible que el proceso automático está detenido
   assert.equal(await correrRespaldo(sp, opc), null);
   assert.equal(sp.l[LISTAS.notificaciones].length, 1);
 }));
