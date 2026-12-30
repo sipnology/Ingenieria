@@ -54,11 +54,12 @@ export async function vistaAlertas(ctx) {
         <section class="tarjeta" aria-labelledby="t-hor">
           <h2 id="t-hor">Horarios (lun–vie)</h2>
           <div class="tarjeta__nota" style="display:flex;flex-direction:column;gap:8px;font-size:14px">
-            ${cfg.ultimaCorrida?.cuando ? `<span class="pill pill--completada" style="align-self:flex-start">Última revisión: ${esc(fechaHora(cfg.ultimaCorrida.cuando))}</span>` : ''}
+            ${cfg.ultimaCorrida?.cuando ? `<span class="pill pill--completada" style="align-self:flex-start">Última revisión: ${esc(fechaHora(cfg.ultimaCorrida.cuando))}${cfg.ultimaCorrida.origen === 'plataforma' ? ' (desde la plataforma)' : ''}</span>` : ''}
             <span><b>Varias veces al día</b>, de 7:00 a 20:30: peticiones al director, respuestas y cambios de fecha.</span>
             <span><b>Desde las 9:00</b>: vencidas, sin actualizar y sobrecarga.</span>
             <span><b>Desde las 12:00</b>: "vence mañana" (día hábil anterior a la fecha compromiso).</span>
             <span><b>Primer día hábil de la semana, desde las 7:00</b>: resumen del tablero por correo y Teams.</span>
+            <span><b>Respaldo</b>: si el proceso automático lleva más de una hora sin correr, los pendientes salen al abrir tú la plataforma.</span>
             <span>La solicitud de autorización de cambio de fecha sale al momento (en 1 a 5 minutos), desde ingenieria@.</span>
           </div>
         </section>
