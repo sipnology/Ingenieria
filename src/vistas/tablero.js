@@ -1,7 +1,7 @@
 // Tablero: vista del equipo (director / líderes) y "Mi semana" (cada ingeniero).
 import { AREAS } from '../schema.js';
 import {
-  indicadores, cargaPorPersona, situacion, estaAbierta, accionPendiente, sumarDias, fechaCorta,
+  indicadores, cargaPorPersona, cargaPorSemana, situacion, estaAbierta, accionPendiente, sumarDias, fechaCorta,
   fechaLocal, diasHabiles, semanaISO, finSemana, textoDiasHabiles,
 } from '../logic.js';
 import { esc, pillEstado, textoFecha, etqArea } from '../ui.js';
@@ -38,7 +38,8 @@ function tableroEquipo(estado) {
   const todas = estado.datos.actividades.filter((a) => !area || a.area === area);
   const equipo = estado.datos.equipo.filter((p) => !area || p.area === area);
   const k = indicadores(todas, hoy, estado.datos.config?.diasFeriados);
-  const carga = cargaPorPersona(todas, equipo, hoy, estado.datos.config?.capacidadDefecto);
+  const carga = cargaPorPersona(todas, equipo, hoy, estado.datos.config?.capacidadDefecto, estado.datos.config?.diasFeriados);
+  const previsto = cargaPorSemana(todas, equipo, hoy, estado.datos.config?.capacidadDefecto);
   const abiertas = todas.filter(estaAbierta);
   const peticiones = abiertas.filter((a) => accionPendiente(a) && a.accionDe === 'Director')
     .sort((a, b) => (a.accionFecha || a.fechaCompromiso || '9').localeCompare(b.accionFecha || b.fechaCompromiso || '9'));
@@ -58,13 +59,13 @@ function tableroEquipo(estado) {
     .map((x) => ({ ...x, actividad: todas.find((a) => a.id === x.actividadId) }));
   const totalDirector = peticiones.length + solicitudes.length;
   return `${cabecera(estado, 'Ingeniería · vista del equipo', 'Tablero de seguimiento')}
-    ${chips}
+    ${avisoMotor(estado)}${chips}
     <section class="kpis" aria-label="Indicadores">
       <a class="kpi" href="#/actividades"><span class="kpi__etq">Actividades abiertas</span><span class="kpi__num">${k.abiertas}</span><span class="kpi__det">${esc(porArea)}</span></a>
-      <div class="kpi"><span class="kpi__etq">Vencen esta semana</span><span class="kpi__num">${k.venceSemana}</span><span class="kpi__det">${k.riesgoSemana} en riesgo</span></div>
+      <a class="kpi" href="#/actividades" data-situacion="estaSemana"><span class="kpi__etq">Vencen esta semana</span><span class="kpi__num">${k.venceSemana}</span><span class="kpi__det">${k.riesgoSemana} en riesgo</span></a>
       <a class="kpi ${k.vencidas ? 'kpi--alerta' : ''}" href="#/actividades" data-situacion="vencidas"><span class="kpi__etq">Vencidas</span><span class="kpi__num">${k.vencidas}</span><span class="kpi__det">${k.vencidas ? `La más antigua: ${textoDiasHabiles(k.maxDiasVencida)}` : 'Todo al corriente'}</span></a>
       <div class="kpi ${totalDirector ? 'kpi--oscuro' : ''}"><span class="kpi__etq">${estado.esDirector ? 'Requieren tu acción' : 'Esperan al director'}</span><span class="kpi__num">${totalDirector}</span><span class="kpi__det">${solicitudes.length ? `${solicitudes.length} cambio${solicitudes.length === 1 ? '' : 's'} de fecha por autorizar` : k.directorUrgentes ? `${k.directorUrgentes} para hoy o mañana` : 'Nada urgente'}</span></div>
-      <div class="kpi"><span class="kpi__etq">Esperando a otras áreas</span><span class="kpi__num">${k.esperandoAreas}</span><span class="kpi__det">${esc(otras.map(([x, l]) => `${x} ${l.length}`).join(' · ') || 'Ninguna')}</span></div>
+      <a class="kpi" href="#/actividades" data-situacion="accion"><span class="kpi__etq">Esperando a otras áreas</span><span class="kpi__num">${k.esperandoAreas}</span><span class="kpi__det">${esc(otras.map(([x, l]) => `${x} ${l.length}`).join(' · ') || 'Ninguna')}</span></a>
     </section>
     <div class="columnas">
       <div class="col-principal">
@@ -85,10 +86,11 @@ function tableroEquipo(estado) {
           <p class="tarjeta__nota" style="margin:-8px 0 0">Horas estimadas pendientes vs. capacidad</p>
           ${htmlCarga(carga)}
         </section>
+        ${htmlPrevisto(previsto)}
         <section class="tarjeta" aria-labelledby="t-otras">
           <h2 id="t-otras">Esperando a otras áreas</h2>
           ${otras.length ? otras.map(([x, l]) => {
-            const masVieja = l.reduce((m, a) => Math.max(m, a.ultimaActualizacion ? diasHabiles(fechaLocal(a.ultimaActualizacion), hoy) : 0), 0);
+            const masVieja = l.reduce((m, a) => Math.max(m, a.ultimaActualizacion ? diasHabiles(fechaLocal(a.ultimaActualizacion), hoy, estado.datos.config?.diasFeriados) : 0), 0);
             return `<div class="espera"><div class="espera__txt"><b>${esc(x)}</b>
               ${l.map((a) => `<span><a href="#/actividad/${a.id}">${esc(a.accionDetalle || a.titulo)}</a> · ${esc(a.responsableNombre)}</span>`).join('')}
               ${masVieja >= 2 ? `<span class="txt-vencida">${masVieja} días hábiles esperando</span>` : ''}</div>
@@ -99,11 +101,29 @@ function tableroEquipo(estado) {
     </div>`;
 }
 
+/** Si el motor de avisos deja de correr, el director se entera aquí. */
+function avisoMotor(estado) {
+  const u = estado.datos.config?.ultimaCorrida?.cuando;
+  if (!estado.esDirector || !u || diasHabiles(fechaLocal(u, estado.tz), estado.hoy, estado.datos.config.diasFeriados) < 2) return '';
+  return `<div class="aviso aviso--error"><b>Los avisos automáticos no han corrido desde el ${esc(fechaCorta(fechaLocal(u, estado.tz)))}.</b> Nadie está recibiendo correos ni mensajes de Teams. Revisa el proceso "Avisos de Ingeniería" en GitHub.</div>`;
+}
+
+/** Carga prevista: permite ver quién se va a saturar antes de que pase. */
+function htmlPrevisto(filas) {
+  if (!filas.length) return '';
+  const tono = (p) => (p > 1 ? 'mucha' : p >= 0.85 ? 'alta' : p > 0 ? 'bien' : 'nada');
+  return `<section class="tarjeta" aria-labelledby="t-prev"><div class="tarjeta__cab"><h2 id="t-prev">Próximas 4 semanas</h2></div>
+    <p class="tarjeta__nota" style="margin:-8px 0 0">Horas previstas por persona</p>
+    <table class="previsto"><thead><tr><th scope="col"><span class="oculto-visual">Persona</span></th>${filas[0].semanas.map((s, i) => `<th scope="col">${i ? esc(fechaCorta(s.lunes)) : 'Esta'}</th>`).join('')}</tr></thead>
+    <tbody>${filas.map((f) => `<tr><th scope="row">${esc(f.nombre)}</th>${f.semanas.map((s) => `<td class="prev--${tono(s.porcentaje)}" title="${s.horas} h de ${f.capacidad} h">${Math.round(s.horas)}</td>`).join('')}</tr>`).join('')}</tbody></table>
+    <div class="leyenda"><span class="prev--bien">Con espacio</span><span class="prev--alta">Cerca del límite</span><span class="prev--mucha">Sobrecarga</span></div></section>`;
+}
+
 function peticionHtml(a, estado) {
   const limite = a.accionFecha || a.fechaCompromiso;
   let urgencia = '<span class="pill pill--sin">Sin fecha</span>';
   if (limite) {
-    const d = diasHabiles(estado.hoy, limite);
+    const d = diasHabiles(estado.hoy, limite, estado.datos.config?.diasFeriados);
     if (limite < estado.hoy) urgencia = '<span class="pill pill--vencida">Atrasada</span>';
     else if (limite === estado.hoy) urgencia = '<span class="pill pill--riesgo">Para hoy</span>';
     else if (d <= 1) urgencia = '<span class="pill pill--riesgo">Para mañana</span>';
@@ -152,7 +172,7 @@ function tableroPersonal(estado) {
   const mias = estado.datos.actividades.filter((a) => a.responsableEmail === yo || a.colaboradores.includes(yo));
   const responsable = mias.filter((a) => a.responsableEmail === yo);
   const abiertas = mias.filter(estaAbierta).sort((a, b) => (a.fechaCompromiso || '9').localeCompare(b.fechaCompromiso || '9'));
-  const k = indicadores(responsable, hoy);
+  const k = indicadores(responsable, hoy, estado.datos.config?.diasFeriados);
   const miCarga = cargaPorPersona(responsable, estado.datos.equipo.filter((p) => p.email === yo), hoy, estado.datos.config?.capacidadDefecto).find((f) => f.email === yo);
   const feriados = estado.datos.config?.diasFeriados || [];
 

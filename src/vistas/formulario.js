@@ -9,6 +9,7 @@ export async function vistaFormulario(ctx) {
   const { estado, main, param, ruta, repo, navegar } = ctx;
   const D = estado.datos;
   const editando = ruta === 'editar';
+  const copia = ruta === 'duplicar' ? D.actividades.find((a) => a.id === Number(param)) : null;
   const previa = editando ? D.actividades.find((a) => a.id === Number(param)) : null;
   if (editando && !previa) {
     main.innerHTML = '<div class="aviso aviso--error">No encontré esa actividad. <a href="#/actividades">Volver a actividades</a></div>';
@@ -21,7 +22,7 @@ export async function vistaFormulario(ctx) {
   const yo = estado.usuario.email;
   // El director no registra ni es responsable de actividades (salvo las que ya tuviera a su nombre)
   const equipo = D.equipo.filter((p) => (p.activo && p.rol !== 'Director') || p.email === previa?.responsableEmail).sort((a, b) => a.nombre.localeCompare(b.nombre));
-  const a = previa || {
+  const a = previa || (copia && { ...copia, fechaInicio: estado.hoy, fechaCompromiso: '', estatus: 'Sin iniciar', avance: 0, requiereAccion: false, accionDe: 'Director', accionDetalle: '', accionFecha: '', accionResuelta: false, accionRespuesta: '' }) || {
     titulo: '', area: estado.yo?.area || 'Preventa', categoriaId: null, clienteId: null, proyectoId: null,
     responsableEmail: yo, responsableNombre: estado.usuario.nombre, colaboradores: [],
     fechaInicio: estado.hoy, fechaCompromiso: '', horasEstimadas: '', estatus: 'En curso', avance: 0,
@@ -50,7 +51,7 @@ export async function vistaFormulario(ctx) {
 
   main.innerHTML = `
     <div class="encabezado"><div class="encabezado__txt">
-      <div class="kicker">${editando ? `Editar · actividad ${a.id}` : 'Registrar actividad'}</div>
+      <div class="kicker">${editando ? `Editar · actividad ${a.id}` : copia ? `Copia de la actividad ${copia.id}` : 'Registrar actividad'}</div>
       <h1>${editando ? esc(a.titulo) : 'Nueva actividad'}</h1>
       <p class="sub">Los campos con * son obligatorios.</p></div></div>
     <form class="tarjeta" novalidate data-form style="gap:22px">
@@ -129,6 +130,7 @@ export async function vistaFormulario(ctx) {
     notaAccion.textContent = quien === 'Director' ? 'Al guardar se le avisa al director por Teams y correo.' : `Queda marcada como "esperando a ${quien}" para seguimiento; esa área no recibe aviso.`;
   };
   pintarNotaAccion();
+  form.addEventListener('input', () => { estado.sucio = true; });
   form.addEventListener('change', (e) => { if (e.target.name === 'accionDe') pintarNotaAccion(); });
   form.area.addEventListener('change', () => { form.categoria.innerHTML = opcionesCategorias(form.area.value, null); });
   form.cliente.addEventListener('change', () => { form.proyecto.innerHTML = opcionesProyectos(form.cliente.value, null); });
@@ -245,6 +247,7 @@ export async function vistaFormulario(ctx) {
         const creada = await repo.crearActividad(datos, estado.usuario);
         if (datos.requiereAccion) await repo.agregarBitacora(creada.id, 'Acción', `Requiere acción de ${accionDe}: ${datos.accionDetalle}`, estado.usuario);
         toast(datos.requiereAccion && accionDe === 'Director' ? 'Actividad guardada. Se avisará al director.' : 'Actividad guardada');
+        estado.sucio = false;
         await ctx.recargar();
         navegar(`#/actividad/${creada.id}`);
         return;
@@ -266,6 +269,7 @@ export async function vistaFormulario(ctx) {
       } else {
         toast('Cambios guardados');
       }
+      estado.sucio = false;
       await ctx.recargar();
       navegar(`#/actividad/${previa.id}`);
     } catch (err) {

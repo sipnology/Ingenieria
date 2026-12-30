@@ -1,9 +1,11 @@
 // Configuración de avisos (solo director) y registro de avisos enviados.
 // Los avisos solo van al dueño de la actividad y al director.
 import { REGLAS } from '../schema.js';
+import { feriadosOficiales } from '../logic.js';
 import { esc, fechaHora, toast, mensajeError } from '../ui.js';
 
 const NOMBRE_REGLA = Object.fromEntries(REGLAS.map((r) => [r.id, r.nombre]));
+NOMBRE_REGLA.recordatorio = 'Avance pedido por el director';
 
 export async function vistaAlertas(ctx) {
   const { estado, main, repo } = ctx;
@@ -41,7 +43,8 @@ export async function vistaAlertas(ctx) {
             <div class="campo"><label for="cap">Capacidad semanal por defecto (h)</label><input id="cap" name="capacidadDefecto" type="number" min="1" max="80" value="${esc(cfg.capacidadDefecto)}">
               <small>Para quien no tenga capacidad propia en Equipo.</small></div>
             <div class="campo doble"><label for="fer">Días feriados</label><input id="fer" name="diasFeriados" value="${esc((cfg.diasFeriados || []).join(', '))}" placeholder="2026-11-16, 2026-12-25">
-              <small>AAAA-MM-DD separados por coma. No cuentan como días hábiles (ni para "vence mañana").</small></div>
+              <small>AAAA-MM-DD separados por coma. No cuentan como días hábiles (ni para "vence mañana").</small>
+              <button type="button" class="btn" data-feriados style="align-self:flex-start">Agregar los oficiales de ${estado.hoy.slice(0, 4)} y ${Number(estado.hoy.slice(0, 4)) + 1}</button></div>
           </div>
         </section>
         <div class="aviso aviso--error" data-error hidden></div>
@@ -51,10 +54,11 @@ export async function vistaAlertas(ctx) {
         <section class="tarjeta" aria-labelledby="t-hor">
           <h2 id="t-hor">Horarios (lun–vie)</h2>
           <div class="tarjeta__nota" style="display:flex;flex-direction:column;gap:8px;font-size:14px">
-            <span><b>Cada 30 min</b>, de 8:00 a 19:30: peticiones al director, respuestas y cambios de fecha.</span>
-            <span><b>9:00</b>: vencidas, sin actualizar y sobrecarga.</span>
-            <span><b>12:00</b>: "vence mañana" (día hábil anterior a la fecha compromiso).</span>
-            <span><b>Lunes 8:30</b>: resumen semanal.</span>
+            ${cfg.ultimaCorrida?.cuando ? `<span class="pill pill--completada" style="align-self:flex-start">Última revisión: ${esc(fechaHora(cfg.ultimaCorrida.cuando))}</span>` : ''}
+            <span><b>Varias veces al día</b>, de 7:00 a 20:30: peticiones al director, respuestas y cambios de fecha.</span>
+            <span><b>Desde las 9:00</b>: vencidas, sin actualizar y sobrecarga.</span>
+            <span><b>Desde las 12:00</b>: "vence mañana" (día hábil anterior a la fecha compromiso).</span>
+            <span><b>Primer día hábil de la semana, desde las 7:00</b>: resumen del tablero por correo y Teams.</span>
             <span>La solicitud de autorización de cambio de fecha sale al momento (en 1 a 5 minutos), desde ingenieria@.</span>
           </div>
         </section>
@@ -73,6 +77,13 @@ export async function vistaAlertas(ctx) {
   }).catch((e) => { main.querySelector('[data-enviados]').innerHTML = `<p class="vacio">${esc(mensajeError(e))}</p>`; });
 
   const form = main.querySelector('[data-reglas]');
+  form.addEventListener('input', () => { estado.sucio = true; });
+  form.querySelector('[data-feriados]').addEventListener('click', () => {
+    const y = Number(estado.hoy.slice(0, 4));
+    form.diasFeriados.value = [...new Set([...form.diasFeriados.value.split(/[\s,;]+/).filter(Boolean), ...feriadosOficiales(y), ...feriadosOficiales(y + 1)])].sort().join(', ');
+    estado.sucio = true;
+    toast('Revisa las fechas y guarda la configuración');
+  });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const caja = form.querySelector('[data-error]');
@@ -106,6 +117,7 @@ export async function vistaAlertas(ctx) {
       await repo.guardarConfig('reglas', reglas);
       await repo.guardarConfig('capacidadDefecto', Math.max(1, Number(form.capacidadDefecto.value) || 40));
       await repo.guardarConfig('diasFeriados', feriados.sort());
+      estado.sucio = false;
       await ctx.recargar();
       toast('Configuración guardada. El motor de avisos la toma en su siguiente corrida.');
     } catch (err) {

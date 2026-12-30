@@ -4,7 +4,8 @@ import { fechaLocal, esLaPersona } from './logic.js';
 import { crearGraph } from './graph.js';
 import { crearSharePoint } from './sharepoint.js';
 import { repoSharePoint, repoDemo } from './data.js';
-import { esc, iniciales, toast, mensajeError } from './ui.js';
+import { esc, iniciales, toast, mensajeError, icono, fijarFeriados } from './ui.js';
+import { accionPendiente, situacion } from './logic.js';
 import { vistaTablero } from './vistas/tablero.js';
 import { vistaActividades } from './vistas/actividades.js';
 import { vistaFormulario } from './vistas/formulario.js';
@@ -21,7 +22,7 @@ const estado = {
   usuario: null, yo: null, rol: 'Invitado', esDirector: false, demo: false,
   datos: null, hoy: fechaLocal(new Date(), CONFIG.zonaHoraria), tz: CONFIG.zonaHoraria,
   filtros: { texto: '', area: '', responsable: '', cliente: '', categoria: '', situacion: 'abiertas', vista: 'tablero' },
-  areaTablero: '', modoTablero: null, errorCarga: null,
+  areaTablero: '', modoTablero: null, errorCarga: null, sucio: false, cargadoEn: 0,
 };
 let repo = null;
 let main = null;
@@ -31,6 +32,7 @@ const RUTAS = {
   actividades: vistaActividades,
   nueva: vistaFormulario,
   editar: vistaFormulario,
+  duplicar: vistaFormulario,
   actividad: vistaDetalle,
   alertas: vistaAlertas,
   equipo: vistaEquipo,
@@ -65,6 +67,8 @@ async function recargar() {
     estado.datos = await repo.cargar();
     estado.errorCarga = null;
     normalizarNombres(estado.datos);
+    fijarFeriados(estado.datos.config?.diasFeriados);
+    estado.cargadoEn = Date.now();
   } catch (e) {
     estado.datos = { actividades: [], equipo: [], categorias: [], clientes: [], proyectos: [], solicitudes: [], config: null };
     estado.errorCarga = e;
@@ -77,53 +81,89 @@ async function recargar() {
   estado.esDirector = estado.rol === 'Director';
 }
 
+/** Lo que espera a quien entró: peticiones y autorizaciones para el director; vencidas propias para los demás. */
+function pendientes() {
+  const D = estado.datos;
+  if (estado.esDirector) return D.actividades.filter((a) => accionPendiente(a) && a.accionDe === 'Director').length + D.solicitudes.filter((s) => s.estatus === 'Pendiente').length;
+  return D.actividades.filter((a) => a.responsableEmail === estado.usuario.email && situacion(a, estado.hoy).clave === 'vencida').length;
+}
+
+async function actualizar(silencioso = false) {
+  const b = raiz.querySelector('[data-actualizar]');
+  if (b) b.disabled = true;
+  await recargar();
+  dibujarMarco();
+  await enrutar();
+  if (!silencioso && !estado.errorCarga) toast('Datos actualizados');
+}
+
 function dibujarMarco() {
   const u = estado.usuario;
-  const enlaces = [
-    ['', 'Tablero'],
-    ['actividades', 'Actividades'],
-    ...(estado.esDirector ? [] : [['nueva', 'Nueva actividad']]),
-    ['indicadores', 'Indicadores'],
-    ...(estado.yo ? [['catalogos', 'Catálogos']] : []),
-    ...(estado.esDirector ? [['equipo', 'Equipo'], ['alertas', 'Alertas']] : []),
-  ];
+  const n = pendientes();
+  const enl = (r, ico, t, num = 0) => `<a href="#/${r}" data-ruta="${r}">${icono(ico)}<span>${t}</span>${num ? `<em title="${estado.esDirector ? 'Requieren tu acción' : 'Tus actividades vencidas'}">${num}</em>` : ''}</a>`;
+  const marca = '<img src="assets/logo.png" alt=""><div><b>SIPNOLOGY</b><small>INGENIERÍA</small></div>';
+  const perfil = estado.yo ? `${estado.rol}${estado.yo.area ? ` · ${estado.yo.area}` : ''}` : 'Fuera de la lista Equipo';
   raiz.innerHTML = `
     <a class="oculto-visual" href="#contenido">Saltar al contenido</a>
-    <header class="barra">
-      <div class="barra__int">
-        <a class="marca" href="#/"><span class="marca__icono" aria-hidden="true"></span>Sipnology <span>· Ingeniería</span></a>
-        <nav class="nav" aria-label="Principal">
-          ${enlaces.map(([r, t]) => `<a href="#/${r}" data-ruta="${r}">${t}</a>`).join('')}
-        </nav>
-        <div class="usuario">
-          <span class="avatar" aria-hidden="true">${esc(iniciales(u.nombre))}</span>
-          <span class="usuario__datos"><b>${esc(u.nombre)}</b><small>${esc(estado.yo ? `${estado.rol}${estado.yo.area ? ` · ${estado.yo.area}` : ''}` : 'Fuera de la lista Equipo')}</small></span>
-          ${estado.demo ? '' : '<button type="button" data-salir>Salir</button>'}
-        </div>
-      </div>
+    <aside class="lado"><div class="marca">${marca}</div>
+      <nav class="nav" aria-label="Principal">
+        ${enl('', 'tablero', 'Tablero', n)}${enl('actividades', 'actividades', 'Actividades')}${estado.esDirector ? '' : enl('nueva', 'nueva', 'Nueva actividad')}
+        <span class="nav__gr">Consulta</span>${enl('indicadores', 'indicadores', 'Indicadores')}${estado.yo ? enl('catalogos', 'catalogos', 'Catálogos') : ''}
+        ${estado.esDirector ? `<span class="nav__gr">Administración</span>${enl('equipo', 'equipo', 'Equipo')}${enl('alertas', 'alertas', 'Alertas')}` : ''}
+      </nav>
+      <a class="lado__portal" href="/portal/">${icono('portal')}Ir al portal</a>
+    </aside>
+    <div class="velo" data-menu></div>
+    <header class="barra"><span class="barra__marca"><img src="assets/logo.png" alt="Sipnology"></span>
+      <button type="button" class="ib" data-actualizar aria-label="Actualizar datos" title="Actualizar datos">${icono('actualizar')}</button>
+      <button type="button" class="ib" data-tema aria-label="Cambiar tema claro u oscuro" title="Cambiar tema claro u oscuro">${icono('tema')}</button>
+      <div class="usuario"><span class="avatar" aria-hidden="true">${esc(iniciales(u.nombre))}</span>
+        <span class="usuario__datos"><b>${esc(u.nombre)}</b><small>${esc(perfil)}</small></span></div>
+      ${estado.demo ? '' : '<button type="button" class="btn" data-salir>Salir</button>'}
     </header>
-    ${estado.demo ? `<div class="banner-demo"><div><span>Modo demostración: datos de ejemplo que viven solo en esta pestaña.</span>
-      <span>Ver como: <a href="?demo=director">Director</a> · <a href="?demo=ingeniero">Ingeniero</a></span></div></div>` : ''}
-    <main class="contenido" id="contenido" tabindex="-1"></main>`;
+    <div class="cuerpo">${estado.demo ? `<div class="banner-demo"><span>Modo demostración: datos de ejemplo que viven solo en esta pestaña.</span>
+      <span>Ver como: <a href="?demo=director">Director</a> · <a href="?demo=ingeniero">Ingeniero</a></span></div>` : ''}
+      <main class="contenido" id="contenido" tabindex="-1"></main></div>
+    <nav class="abajo" aria-label="Principal"><a href="#/" data-ruta="">${icono('tablero')}Tablero</a><a href="#/actividades" data-ruta="actividades">${icono('actividades')}Actividades</a>
+      ${estado.esDirector ? `<a href="#/indicadores" data-ruta="indicadores">${icono('indicadores')}Indicadores</a>` : `<a href="#/nueva" data-ruta="nueva">${icono('nueva')}Nueva</a>`}<button type="button" data-menu>${icono('mas')}Más</button></nav>`;
   main = raiz.querySelector('main');
   raiz.querySelector('[data-salir]')?.addEventListener('click', async () => (await import('./auth.js')).cerrarSesion());
+  raiz.querySelector('[data-actualizar]').addEventListener('click', () => {
+    if (estado.sucio && !window.confirm('Tienes cambios sin guardar. ¿Actualizar de todos modos?')) return;
+    estado.sucio = false;
+    actualizar();
+  });
+  raiz.querySelector('[data-tema]').addEventListener('click', () => {
+    const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = t;
+    try { localStorage.setItem('sip_ing_tema', t); } catch { /* sin almacenamiento: solo esta visita */ }
+  });
+  for (const b of raiz.querySelectorAll('[data-menu]')) b.addEventListener('click', () => document.body.classList.toggle('menu-abierto'));
 }
 
 function marcarNav(ruta) {
-  for (const a of raiz.querySelectorAll('.nav a')) {
-    if (a.dataset.ruta === ruta || (['actividad', 'editar', 'autorizar'].includes(ruta) && a.dataset.ruta === 'actividades')) a.setAttribute('aria-current', 'page');
+  for (const a of raiz.querySelectorAll('.nav a, .abajo a')) {
+    if (a.dataset.ruta === ruta || (['actividad', 'editar', 'autorizar'].includes(ruta) && a.dataset.ruta === 'actividades') || (ruta === 'duplicar' && a.dataset.ruta === 'nueva')) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   }
 }
 
+let hashActual = location.hash;
 async function enrutar() {
+  // Salir de un formulario con cambios pide confirmación
+  if (estado.sucio && location.hash !== hashActual) {
+    if (!window.confirm('Tienes cambios sin guardar. ¿Salir de todos modos?')) { history.replaceState(null, '', hashActual || '#/'); return; }
+  }
+  estado.sucio = false;
+  hashActual = location.hash;
+  document.body.classList.remove('menu-abierto');
   const partes = (location.hash.replace(/^#\/?/, '') || '').split('/');
   let ruta = partes[0] || '';
   const param = partes[1];
 
   if (estado.errorCarga?.codigo === 'listaNoExiste' && ruta !== 'configuracion') ruta = 'configuracion';
   if (SOLO_DIRECTOR.has(ruta) && !estado.esDirector) ruta = '';
-  if (ruta === 'nueva' && estado.esDirector) ruta = 'actividades'; // el director no registra actividades
+  if ((ruta === 'nueva' || ruta === 'duplicar') && estado.esDirector) ruta = 'actividades'; // el director no registra actividades
   if (DEL_EQUIPO.has(ruta) && !estado.yo) ruta = '';
   const vista = RUTAS[ruta] || vistaTablero;
 
@@ -136,7 +176,8 @@ async function enrutar() {
   window.scrollTo(0, 0);
   try {
     if (estado.errorCarga && estado.errorCarga.codigo !== 'listaNoExiste' && ruta !== 'configuracion') {
-      main.innerHTML = `<div class="aviso aviso--error"><b>No se pudieron leer los datos de SharePoint.</b><br>${esc(mensajeError(estado.errorCarga))}</div>
+      const sinAcceso = estado.errorCarga.status === 403 || estado.errorCarga.status === 401;
+      main.innerHTML = `<div class="aviso aviso--error">${sinAcceso ? '<b>Tu cuenta todavía no tiene acceso a Ingeniería.</b><br>Pide al director de Ingeniería que te agregue desde la pantalla Equipo.' : `<b>No se pudieron leer los datos de SharePoint.</b><br>${esc(mensajeError(estado.errorCarga))}`}</div>
         <div class="acciones"><button class="btn btn--oscuro" type="button" data-reintentar>Reintentar</button></div>`;
       main.querySelector('[data-reintentar]').addEventListener('click', async () => { await recargar(); dibujarMarco(); enrutar(); });
       return;
@@ -169,11 +210,20 @@ async function arrancar() {
   }
   await recargar();
   dibujarMarco();
+  window.addEventListener('beforeunload', (e) => { if (estado.sucio) e.preventDefault(); });
+  // Al volver a la pestaña después de 5 minutos se traen los datos del equipo, si no se está capturando nada
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || estado.demo || Date.now() - estado.cargadoEn < 5 * 60000) return;
+    if (estado.sucio || document.querySelector('dialog[open]') || [...document.querySelectorAll('main textarea')].some((t) => t.value.trim())) return;
+    if (['nueva', 'editar', 'duplicar', 'alertas'].includes(location.hash.split('/')[1])) return;
+    actualizar(true);
+  });
   window.addEventListener('hashchange', enrutar);
   await enrutar();
 }
 
-arrancar().catch((e) => {
+// La confirmación silenciosa de la sesión abre esta misma página en un marco oculto: ahí no se arranca nada
+if (window.parent === window) arrancar().catch((e) => {
   console.error(e);
   raiz.innerHTML = `<main class="contenido"><div class="aviso aviso--error"><b>No se pudo iniciar la aplicación.</b><br>${esc(mensajeError(e))}</div></main>`;
   toast('No se pudo iniciar la aplicación', { error: true });

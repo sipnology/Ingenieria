@@ -1,5 +1,24 @@
 // Utilidades de interfaz: escape de HTML, pastillas, avisos y diálogos.
-import { situacion, enRiesgo, fechaCorta, textoDiasHabiles } from './logic.js';
+import { situacion as situacionDe, enRiesgo as enRiesgoDe, fechaCorta, textoDiasHabiles } from './logic.js';
+
+// Los feriados configurados en Alertas valen para toda la pantalla, igual que en los avisos.
+let FERIADOS = [];
+export const fijarFeriados = (l) => { FERIADOS = l || []; };
+export const situacion = (a, hoy) => situacionDe(a, hoy, FERIADOS);
+export const enRiesgo = (a, hoy) => enRiesgoDe(a, hoy, FERIADOS);
+
+const TRAZOS = {
+  tablero: '<path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z"/>', actividades: '<path d="M5 4h14v16H5zM8 9h8M8 13h8M8 17h5"/>',
+  nueva: '<path d="M12 5v14M5 12h14"/>', indicadores: '<path d="M4 20V4M4 20h16M8 16v-5M12 16V8M16 16v-7"/>', catalogos: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+  equipo: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M16 5a3 3 0 010 6M18 14c2 1 3 3 3 6"/>', alertas: '<path d="M6 17V11a6 6 0 0112 0v6l2 2H4zM10 21h4"/>',
+  portal: '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>', tema: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',
+  actualizar: '<path d="M20 12a8 8 0 01-14 5l-2-2M4 19v-4h4M4 12a8 8 0 0114-5l2 2M20 5v4h-4"/>', mas: '<path d="M5 12h.01M12 12h.01M19 12h.01"/>', volver: '<path d="M15 6l-6 6 6 6"/>', salir: '<path d="M9 4H4v16h5M15 8l4 4-4 4M19 12H9"/>',
+};
+export const icono = (k) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${TRAZOS[k]}</svg>`;
+
+export async function copiar(texto, listo) {
+  try { await navigator.clipboard.writeText(texto); toast(listo); } catch { window.prompt('Copia el texto:', texto); }
+}
 
 export function esc(v) {
   return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

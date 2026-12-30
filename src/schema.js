@@ -216,7 +216,7 @@ export const REGLAS = [
   { id: 'accionRespondida', nombre: 'Petición respondida', detalle: 'Al dueño cuando el director responde su petición', modo: 'eventos', destinatarios: { responsable: true, director: false }, editable: false },
   { id: 'solicitudFecha', nombre: 'Solicitud de cambio de fecha', detalle: 'Correo con botón Autorizar. La plataforma lo encola al momento; esta regla solo lo reintenta si no se encoló', modo: 'eventos', destinatarios: { responsable: false, director: true }, editable: false, canalFijo: 'correo' },
   { id: 'fechaResuelta', nombre: 'Cambio de fecha autorizado o rechazado', detalle: 'Al dueño cuando el director resuelve su solicitud', modo: 'eventos', destinatarios: { responsable: true, director: false }, editable: false },
-  { id: 'resumenSemanal', nombre: 'Resumen semanal', detalle: 'Lunes por la mañana: al director el panorama y a cada ingeniero solo lo suyo', modo: 'semanal', destinatarios: { responsable: true, director: true }, editable: true },
+  { id: 'resumenSemanal', nombre: 'Resumen semanal', detalle: 'Primer día hábil de la semana: al director el tablero completo y a cada ingeniero solo lo suyo', modo: 'semanal', destinatarios: { responsable: true, director: true }, editable: true },
 ];
 
 export function reglasPorDefecto() {
