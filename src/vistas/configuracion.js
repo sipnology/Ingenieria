@@ -6,7 +6,7 @@ import { esc, mensajeError } from '../ui.js';
 export async function vistaConfiguracion(ctx) {
   const { estado, main, repo } = ctx;
   const faltan = estado.errorCarga?.codigo === 'listaNoExiste';
-  if (!faltan && !estado.esDirector) {
+  if (!faltan && !estado.administra) {
     main.innerHTML = '<div class="aviso aviso--info">La configuración inicial solo la corre el director. <a href="#/">Ir al tablero</a></div>';
     return;
   }

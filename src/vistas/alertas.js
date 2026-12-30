@@ -14,7 +14,7 @@ export async function vistaAlertas(ctx) {
 
   main.innerHTML = `
     <div class="encabezado"><div class="encabezado__txt">
-      <div class="kicker">Configuración · solo director</div><h1>Alertas y avisos</h1>
+      <div class="kicker">Configuración · director y administradores</div><h1>Alertas y avisos</h1>
       <p class="sub">Cada aviso llega solo al dueño de la actividad y a ti. Nadie recibe avisos de las actividades de otra persona.</p></div></div>
     <div class="columnas">
       <form class="col-principal" data-reglas novalidate>

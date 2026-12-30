@@ -9,8 +9,8 @@ import { htmlCarga, responderPeticion, cerrarPeticion, avanceRapido } from './co
 
 export async function vistaTablero(ctx) {
   const { estado, main } = ctx;
-  // El director no registra actividades: siempre ve el tablero del equipo
-  if (estado.esDirector) estado.modoTablero = 'equipo';
+  // El director y el administrador no registran actividades: siempre ven el tablero del equipo
+  if (!estado.registra) estado.modoTablero = 'equipo';
   else if (!estado.modoTablero) estado.modoTablero = estado.rol === 'Líder' ? 'equipo' : 'personal';
   if (estado.rol === 'Líder' && estado.areaTablero === '' && estado.yo?.area && !estado._areaInicial) {
     estado.areaTablero = estado.yo.area;
@@ -23,7 +23,7 @@ export async function vistaTablero(ctx) {
 
 function cabecera(estado, kicker, titulo, extra = '') {
   const semana = semanaISO(estado.hoy).slice(-2);
-  const alternar = estado.esDirector ? '' : `<div class="segmentado" role="group" aria-label="Vista del tablero">
+  const alternar = !estado.registra ? '' : `<div class="segmentado" role="group" aria-label="Vista del tablero">
     <button type="button" data-modo="equipo" aria-pressed="${estado.modoTablero === 'equipo'}">Equipo</button>
     <button type="button" data-modo="personal" aria-pressed="${estado.modoTablero === 'personal'}">Mi semana</button></div>`;
   return `<div class="encabezado">

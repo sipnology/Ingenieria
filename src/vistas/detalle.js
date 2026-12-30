@@ -32,7 +32,7 @@ export async function vistaDetalle(ctx) {
         <a class="btn" href="#/editar/${a.id}">Editar</a>
         ${estaAbierta(a) ? '<button type="button" class="btn" data-completar>Marcar completada</button>' : '<button type="button" class="btn" data-reabrir>Reabrir</button>'}
         ${estado.esDirector && estaAbierta(a) && a.responsableEmail && !esMia ? '<button type="button" class="btn" data-pedir>Pedir avance</button>' : ''}
-        ${estado.esDirector ? '' : `<a class="btn" href="#/duplicar/${a.id}">Duplicar</a>`}
+        ${!estado.registra ? '' : `<a class="btn" href="#/duplicar/${a.id}">Duplicar</a>`}
         <button type="button" class="btn" data-liga>Copiar liga</button>
       </div>
     </div>

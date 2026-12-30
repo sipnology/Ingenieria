@@ -10,7 +10,7 @@ const CAMPO_TXT = { categorias: 'categoria', clientes: 'cliente', proyectos: 'pr
 export async function vistaCatalogos(ctx) {
   const { estado, main } = ctx;
   // Todo el equipo da de alta y corrige clientes y oportunidades; categorías, desactivar y eliminar: director y líderes
-  const gestiona = estado.esDirector || estado.rol === 'Líder';
+  const gestiona = estado.administra || estado.rol === 'Líder';
   const pestanas = gestiona ? PESTANAS : PESTANAS.filter(([id]) => id !== 'categorias');
   if (!pestanas.some(([id]) => id === estado.pestanaCatalogo)) estado.pestanaCatalogo = pestanas[0][0];
   const t = estado.pestanaCatalogo;

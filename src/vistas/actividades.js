@@ -128,7 +128,7 @@ export async function vistaActividades(ctx) {
     <div class="encabezado">
       <div class="encabezado__txt"><h1>Actividades</h1>
         <p class="sub">Todos ven todo; cada quien actualiza lo suyo.</p></div>
-      <div class="acciones"><button type="button" class="btn" data-csv>Descargar CSV</button>${estado.esDirector ? '' : '<a class="btn btn--primario" href="#/nueva">+ Nueva actividad</a>'}</div>
+      <div class="acciones"><button type="button" class="btn" data-csv>Descargar CSV</button>${!estado.registra ? '' : '<a class="btn btn--primario" href="#/nueva">+ Nueva actividad</a>'}</div>
     </div>
     <form class="filtros" role="search" data-filtros>
       <div class="campo campo--ancho"><label for="f-q">Buscar</label><input id="f-q" name="texto" type="search" value="${esc(f.texto)}" placeholder="Actividad, número, cliente, proyecto o persona"></div>
@@ -143,7 +143,7 @@ export async function vistaActividades(ctx) {
         <button type="button" data-vista="lista" aria-pressed="${f.vista === 'lista'}">Lista</button>
         <button type="button" data-vista="calendario" aria-pressed="${f.vista === 'calendario'}">Calendario</button>
       </div>
-      ${estado.esDirector ? '' : `<button type="button" class="chip" data-mias aria-pressed="${f.responsable === estado.usuario.email}">Solo las mías</button>`}
+      ${!estado.registra ? '' : `<button type="button" class="chip" data-mias aria-pressed="${f.responsable === estado.usuario.email}">Solo las mías</button>`}
     </form>
     <p class="tarjeta__nota" style="margin:0" data-conteo aria-live="polite"></p>
     <div data-resultados></div>`;

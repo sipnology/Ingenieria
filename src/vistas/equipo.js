@@ -13,8 +13,8 @@ export async function vistaEquipo(ctx) {
 
   main.innerHTML = `
     <div class="encabezado"><div class="encabezado__txt">
-      <div class="kicker">Configuración · solo director</div><h1>Equipo</h1>
-      <p class="sub">Altas y bajas enlazadas con Entra ID. Agregar a alguien le da acceso al sitio de Ingeniería; darlo de baja se lo quita y conserva su historial.</p></div>
+      <div class="kicker">Configuración · director y administradores</div><h1>Equipo</h1>
+      <p class="sub">Altas y bajas enlazadas con Entra ID. Agregar a alguien le da acceso al sitio de Ingeniería; darlo de baja se lo quita y conserva su historial. Quien tiene rol Director recibe los avisos de todo el equipo.</p></div>
       <button type="button" class="btn btn--primario" data-nuevo>+ Agregar integrante</button></div>
     <div data-estado-entra><div class="cargando">Revisando Entra ID…</div></div>
     <section class="tarjeta" style="padding:0;overflow:hidden" aria-label="Integrantes">
@@ -30,6 +30,12 @@ export async function vistaEquipo(ctx) {
             <td style="white-space:nowrap"><button type="button" class="btn btn--texto" data-editar="${p.id}">Editar</button>
               ${p.activo ? (esLaPersona(p, estado.usuario.email) ? '' : `<button type="button" class="btn btn--texto btn--peligro" data-baja="${p.id}">Dar de baja</button>`) : `<button type="button" class="btn btn--texto" data-reactivar="${p.id}">Reactivar</button>`}</td></tr>`;
         }).join('') || '<tr><td colspan="9">Sin integrantes todavía.</td></tr>'}</tbody></table></div>
+    </section>
+    <section class="tarjeta" data-admins hidden aria-labelledby="t-adm">
+      <h2 id="t-adm">Administradores de la plataforma</h2>
+      <p class="tarjeta__nota" style="margin:-8px 0 0">Entran a Equipo, Alertas y Catálogos. No reciben avisos ni autorizan cambios de fecha, salvo que también estén en el equipo como directores. Se cambian en el grupo «Administradores de plataformas».</p>
+      <div data-lista-admins></div>
+      <div class="acciones"><a class="btn" href="https://myaccount.microsoft.com/groups" target="_blank" rel="noopener">Cambiar administradores</a></div>
     </section>
     <section class="tarjeta" data-sin-registro hidden aria-labelledby="t-sinreg">
       <h2 id="t-sinreg">En el grupo del sitio, pero no en el equipo</h2>
@@ -64,8 +70,15 @@ export async function vistaEquipo(ctx) {
         : ids.has(td.dataset.entra) ? '<span class="pill pill--completada">Con acceso</span>' : '<span class="pill pill--riesgo">Sin acceso</span>';
     }
     caja.innerHTML = '';
+    // Los administradores tienen acceso al sitio sin ser del equipo: se listan aparte y no se sugiere agregarlos
+    const admins = await repo.administradores().catch((e) => { console.warn('administradores', e); return []; });
+    if (admins.length) {
+      main.querySelector('[data-admins]').hidden = false;
+      main.querySelector('[data-lista-admins]').innerHTML = admins.map((m) => `<div class="espera"><div class="espera__txt"><b>${esc(m.nombre)}</b><span>${esc(m.email)}</span></div>${ids.has(m.entraId) ? '' : '<span class="pill pill--riesgo">Sin acceso al sitio</span>'}</div>`).join('');
+    }
+    const esAdmin = new Set(admins.map((m) => m.entraId));
     const registrados = new Set(D.equipo.map((p) => p.entraId).filter(Boolean));
-    const sinRegistro = miembros.filter((m) => !registrados.has(m.entraId) && !D.equipo.some((p) => esLaPersona(p, m.upn) || esLaPersona(p, m.email)));
+    const sinRegistro = miembros.filter((m) => !registrados.has(m.entraId) && !esAdmin.has(m.entraId) && !D.equipo.some((p) => esLaPersona(p, m.upn) || esLaPersona(p, m.email)));
     if (sinRegistro.length) {
       main.querySelector('[data-sin-registro]').hidden = false;
       main.querySelector('[data-lista-sinreg]').innerHTML = sinRegistro.map((m) => `<div class="espera"><div class="espera__txt"><b>${esc(m.nombre)}</b><span>${esc(m.email || m.upn)}</span></div>
@@ -145,7 +158,7 @@ function editar(ctx, p) {
     cuerpo: `<p class="tarjeta__nota" style="margin:0">${esc(p.email)}${p.entraId ? '' : ' · sin enlazar a Entra ID (dalo de baja y vuelve a agregarlo desde el directorio)'}</p>${camposRol(p, estado.datos.config.capacidadDefecto)}`,
     alEnviar: async (form) => {
       if (esLaPersona(p, estado.usuario.email) && form.rol.value !== 'Director' && !estado.datos.equipo.some((o) => o.rol === 'Director' && o.activo && o.id !== p.id)) {
-        throw errorValidacion('Eres el único director: si cambias tu rol nadie podrá administrar la plataforma.');
+        throw errorValidacion('Eres el único director: si cambias tu rol, nadie atenderá las peticiones ni los cambios de fecha.');
       }
       await repo.guardarIntegrante({ ...p, area: form.area.value, rol: form.rol.value, capacidadHoras: form.cap.value === '' ? null : Number(form.cap.value) });
       toast('Cambios guardados');
@@ -165,6 +178,7 @@ function darDeBaja(ctx, p) {
       <label class="casilla"><input type="checkbox" name="quitar" checked><span>Quitarle el acceso al sitio de Ingeniería (sale del grupo en Entra ID)</span></label>
       <p class="tarjeta__nota" style="margin:0">Sus actividades cerradas y su bitácora se conservan con su nombre.</p>`,
     alEnviar: async (form) => {
+      if (p.rol === 'Director' && !estado.datos.equipo.some((o) => o.rol === 'Director' && o.activo && o.id !== p.id)) throw errorValidacion('Es el único director: nombra a otro antes de darlo de baja.');
       const nuevo = abiertas.length ? otros.find((o) => o.email === form.nuevo.value) : null;
       if (abiertas.length && !nuevo) throw errorValidacion('Elige a quién reasignar sus actividades abiertas.');
       for (const a of abiertas) {
