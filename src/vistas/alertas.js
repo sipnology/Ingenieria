@@ -55,7 +55,7 @@ export async function vistaAlertas(ctx) {
           <h2 id="t-hor">Horarios (lun–vie)</h2>
           <div class="tarjeta__nota" style="display:flex;flex-direction:column;gap:8px;font-size:14px">
             ${cfg.ultimaCorrida?.cuando ? `<span class="pill pill--completada" style="align-self:flex-start">Última revisión: ${esc(fechaHora(cfg.ultimaCorrida.cuando))}${cfg.ultimaCorrida.origen === 'plataforma' ? ' (desde la plataforma)' : ''}</span>` : ''}
-            <span><b>Varias veces al día</b>, de 7:00 a 20:30: peticiones al director, respuestas y cambios de fecha.</span>
+            <span><b>Cada 15 minutos</b>, de 7:05 a 20:50: peticiones al director, respuestas y cambios de fecha.</span>
             <span><b>Desde las 9:00</b>: vencidas, sin actualizar y sobrecarga.</span>
             <span><b>Desde las 12:00</b>: "vence mañana" (día hábil anterior a la fecha compromiso).</span>
             <span><b>Primer día hábil de la semana, desde las 7:00</b>: resumen del tablero por correo y Teams.</span>

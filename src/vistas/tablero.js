@@ -104,9 +104,9 @@ function tableroEquipo(estado) {
 /** Si el motor de avisos deja de correr, el director se entera aquí. */
 function avisoMotor(estado) {
   const c = estado.datos.config?.ultimaCorrida;
-  const u = c?.github || c?.cuando;
+  const u = c?.auto || c?.cuando;
   if (!estado.esDirector || !u || diasHabiles(fechaLocal(u, estado.tz), estado.hoy, estado.datos.config.diasFeriados) < 2) return '';
-  return `<div class="aviso aviso--error"><b>GitHub no ha corrido los avisos desde el ${esc(fechaCorta(fechaLocal(u, estado.tz)))}.</b> Mientras tanto solo salen cuando abres esta plataforma. Revisa el proceso "Avisos de Ingeniería" en GitHub.</div>`;
+  return `<div class="aviso aviso--error"><b>El proceso automático no ha corrido desde el ${esc(fechaCorta(fechaLocal(u, estado.tz)))}.</b> Mientras tanto solo salen cuando abres esta plataforma. Revisa el flujo "Seguimiento Ingenieria - Motor de avisos" en Power Automate.</div>`;
 }
 
 /** Carga prevista: permite ver quién se va a saturar antes de que pase. */
