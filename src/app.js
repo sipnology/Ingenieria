@@ -209,7 +209,7 @@ async function enrutar() {
   try {
     if (estado.errorCarga && estado.errorCarga.codigo !== 'listaNoExiste' && ruta !== 'configuracion') {
       const sinAcceso = estado.errorCarga.status === 403 || estado.errorCarga.status === 401;
-      main.innerHTML = `<div class="aviso aviso--error">${sinAcceso ? '<b>Tu cuenta todavía no tiene acceso a Ingeniería.</b><br>Pide al director o a un administrador que te agregue desde la pantalla Equipo.' : `<b>No se pudieron leer los datos de SharePoint.</b><br>${esc(mensajeError(estado.errorCarga))}`}</div>
+      main.innerHTML = `<div class="aviso aviso--error">${sinAcceso ? '<b>Tu cuenta todavía no tiene acceso a Ingeniería.</b><br>Pide al director de Ingeniería que te agregue desde la pantalla Equipo.' : `<b>No se pudieron leer los datos de SharePoint.</b><br>${esc(mensajeError(estado.errorCarga))}`}</div>
         <div class="acciones"><button class="btn btn--oscuro" type="button" data-reintentar>Reintentar</button></div>`;
       main.querySelector('[data-reintentar]').addEventListener('click', async () => { await recargar(); dibujarMarco(); enrutar(); });
       return;
