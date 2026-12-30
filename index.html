@@ -3,19 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="sip-version" content="2026.12.30-V2.6">
+  <meta name="sip-version" content="2026.12.30-V2.7">
   <meta name="robots" content="noindex, nofollow">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://graph.microsoft.com https://login.microsoftonline.com; frame-src 'self' https://login.microsoftonline.com; base-uri 'self'; form-action 'self'">
   <title>Seguimiento de Ingeniería · Sipnology</title>
   <link rel="icon" href="assets/logo.png">
   <link rel="apple-touch-icon" href="assets/icono-180.png">
   <script>(function(){var t=null;try{t=localStorage.getItem('sip_ing_tema')||localStorage.getItem('sip_portal_tema')}catch(e){}document.documentElement.dataset.theme=t||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light')})()</script>
-  <link rel="stylesheet" href="assets/app.css?v=2026.12.30-V2.6">
+  <link rel="stylesheet" href="assets/app.css?v=2026.12.30-V2.7">
   <script src="assets/vendor/msal-browser-4.30.0.min.js" defer></script>
   <script src="/portal/sso.js" defer></script>
-  <script src="/portal/versiones.js?v=2026.12.30-V2.6" defer></script>
-  <script type="importmap">{"imports":{"./src/app.js":"./src/app.js?v=2026.12.30-V2.6","./src/auth.js":"./src/auth.js?v=2026.12.30-V2.6","./src/config.js":"./src/config.js?v=2026.12.30-V2.6","./src/correos.js":"./src/correos.js?v=2026.12.30-V2.6","./src/data.js":"./src/data.js?v=2026.12.30-V2.6","./src/demo-data.js":"./src/demo-data.js?v=2026.12.30-V2.6","./src/graph.js":"./src/graph.js?v=2026.12.30-V2.6","./src/logic.js":"./src/logic.js?v=2026.12.30-V2.6","./src/mensajes.js":"./src/mensajes.js?v=2026.12.30-V2.6","./src/motor.js":"./src/motor.js?v=2026.12.30-V2.6","./src/schema.js":"./src/schema.js?v=2026.12.30-V2.6","./src/sharepoint.js":"./src/sharepoint.js?v=2026.12.30-V2.6","./src/ui.js":"./src/ui.js?v=2026.12.30-V2.6","./src/vistas/actividades.js":"./src/vistas/actividades.js?v=2026.12.30-V2.6","./src/vistas/alertas.js":"./src/vistas/alertas.js?v=2026.12.30-V2.6","./src/vistas/autorizar.js":"./src/vistas/autorizar.js?v=2026.12.30-V2.6","./src/vistas/catalogos.js":"./src/vistas/catalogos.js?v=2026.12.30-V2.6","./src/vistas/comun.js":"./src/vistas/comun.js?v=2026.12.30-V2.6","./src/vistas/configuracion.js":"./src/vistas/configuracion.js?v=2026.12.30-V2.6","./src/vistas/detalle.js":"./src/vistas/detalle.js?v=2026.12.30-V2.6","./src/vistas/equipo.js":"./src/vistas/equipo.js?v=2026.12.30-V2.6","./src/vistas/formulario.js":"./src/vistas/formulario.js?v=2026.12.30-V2.6","./src/vistas/indicadores.js":"./src/vistas/indicadores.js?v=2026.12.30-V2.6","./src/vistas/tablero.js":"./src/vistas/tablero.js?v=2026.12.30-V2.6"}}</script>
-  <script type="module" src="src/app.js?v=2026.12.30-V2.6"></script>
+  <script src="/portal/versiones.js?v=2026.12.30-V2.7" defer></script>
+  <script type="importmap">{"imports":{"./src/app.js":"./src/app.js?v=2026.12.30-V2.7","./src/auth.js":"./src/auth.js?v=2026.12.30-V2.7","./src/config.js":"./src/config.js?v=2026.12.30-V2.7","./src/correos.js":"./src/correos.js?v=2026.12.30-V2.7","./src/data.js":"./src/data.js?v=2026.12.30-V2.7","./src/demo-data.js":"./src/demo-data.js?v=2026.12.30-V2.7","./src/graph.js":"./src/graph.js?v=2026.12.30-V2.7","./src/logic.js":"./src/logic.js?v=2026.12.30-V2.7","./src/mensajes.js":"./src/mensajes.js?v=2026.12.30-V2.7","./src/motor.js":"./src/motor.js?v=2026.12.30-V2.7","./src/schema.js":"./src/schema.js?v=2026.12.30-V2.7","./src/sharepoint.js":"./src/sharepoint.js?v=2026.12.30-V2.7","./src/ui.js":"./src/ui.js?v=2026.12.30-V2.7","./src/vistas/actividades.js":"./src/vistas/actividades.js?v=2026.12.30-V2.7","./src/vistas/alertas.js":"./src/vistas/alertas.js?v=2026.12.30-V2.7","./src/vistas/autorizar.js":"./src/vistas/autorizar.js?v=2026.12.30-V2.7","./src/vistas/catalogos.js":"./src/vistas/catalogos.js?v=2026.12.30-V2.7","./src/vistas/comun.js":"./src/vistas/comun.js?v=2026.12.30-V2.7","./src/vistas/configuracion.js":"./src/vistas/configuracion.js?v=2026.12.30-V2.7","./src/vistas/detalle.js":"./src/vistas/detalle.js?v=2026.12.30-V2.7","./src/vistas/equipo.js":"./src/vistas/equipo.js?v=2026.12.30-V2.7","./src/vistas/formulario.js":"./src/vistas/formulario.js?v=2026.12.30-V2.7","./src/vistas/indicadores.js":"./src/vistas/indicadores.js?v=2026.12.30-V2.7","./src/vistas/tablero.js":"./src/vistas/tablero.js?v=2026.12.30-V2.7"}}</script>
+  <script type="module" src="src/app.js?v=2026.12.30-V2.7"></script>
 </head>
 <body>
   <div id="app"><div class="cargando" style="min-height:60vh">Iniciando sesión con Microsoft 365…</div></div>
