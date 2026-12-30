@@ -2,7 +2,7 @@
 import { esc, dialogo, toast, errorValidacion } from '../ui.js';
 import { ESTATUS, ESTATUS_CERRADOS } from '../schema.js';
 import { fechaCorta } from '../logic.js';
-import { correoAutorizacion } from '../correos.js';
+import { correoAutorizacion, correoRecordatorio } from '../correos.js';
 
 export const urlApp = () => location.origin + location.pathname.replace(/index\.html$/, '');
 export const directores = (estado) => estado.datos.equipo.filter((p) => p.rol === 'Director' && p.activo && p.email);
@@ -110,9 +110,9 @@ export function cerrarPeticion(ctx, a) {
 }
 
 /** Actualización rápida: avance, estatus y una nota para la bitácora. */
-export function avanceRapido(ctx, a) {
+export function avanceRapido(ctx, a, estatusInicial = a.estatus) {
   const { repo, estado } = ctx;
-  const opciones = ESTATUS.map((s) => `<option${s === a.estatus ? ' selected' : ''}>${esc(s)}</option>`).join('');
+  const opciones = ESTATUS.map((s) => `<option${s === estatusInicial ? ' selected' : ''}>${esc(s)}</option>`).join('');
   return dialogo({
     titulo: 'Registrar avance',
     enviar: 'Guardar avance',
@@ -139,4 +139,37 @@ export function avanceRapido(ctx, a) {
       toast('Avance registrado');
     },
   });
+}
+
+/** El director pide un avance: deja un correo en la misma cola de avisos y una nota en la bitácora. */
+export function pedirAvance(ctx, a) {
+  const { repo, estado } = ctx;
+  return dialogo({
+    titulo: `Pedir avance a ${a.responsableNombre}`,
+    enviar: 'Enviar correo',
+    cuerpo: `<p class="tarjeta__nota" style="margin:0">${esc(a.titulo)}</p>
+      <div class="campo"><label for="pa-txt">Mensaje</label><textarea id="pa-txt" name="mensaje" rows="3" maxlength="600">¿Cómo va esta actividad? Registra tu avance, por favor.</textarea>
+        <small>Le llega por correo a ${esc(a.responsableEmail)} con un botón para abrir la actividad.</small></div>`,
+    alEnviar: async (form) => {
+      const mensaje = form.mensaje.value.trim();
+      if (!mensaje) throw errorValidacion('Escribe el mensaje.');
+      const { asunto, html } = correoRecordatorio({ actividad: a, de: estado.usuario.nombre, mensaje, appUrl: urlApp() });
+      await repo.encolarAviso({ llave: `recordatorio:${a.id}:${Date.now()}|${a.responsableEmail}`, regla: 'recordatorio', actividadId: a.id, destinatario: a.responsableEmail, asunto, html, enviarCorreo: true });
+      await repo.agregarBitacora(a.id, 'Sistema', `${estado.usuario.nombre} pidió un avance: ${mensaje}`, estado.usuario);
+      toast('Correo en camino');
+    },
+  });
+}
+
+/** Mismo formato de siempre: se abre en Excel. */
+export function descargarCsv(filas, nombre) {
+  const celda = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const enc = ['ID', 'Actividad', 'Área', 'Categoría', 'Cliente', 'Oportunidad/proyecto', 'Responsable', 'Estatus', 'Avance %', 'Horas estimadas', 'Inicio', 'Compromiso', 'Cierre'];
+  const cuerpo = filas.map((a) => [a.id, a.titulo, a.area, a.categoria, a.cliente, a.proyecto, a.responsableNombre, a.estatus, Math.round(a.avance), a.horasEstimadas, a.fechaInicio, a.fechaCompromiso, a.fechaCompletada].map(celda).join(','));
+  const url = URL.createObjectURL(new Blob(['\ufeff' + [enc.map(celda).join(','), ...cuerpo].join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+  const enlace = Object.assign(document.createElement('a'), { href: url, download: nombre });
+  document.body.append(enlace);
+  enlace.click();
+  enlace.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

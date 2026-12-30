@@ -9,7 +9,7 @@ export async function vistaEquipo(ctx) {
   const { estado, main, repo } = ctx;
   const D = estado.datos;
   const equipo = [...D.equipo].sort((a, b) => Number(b.activo) - Number(a.activo) || a.nombre.localeCompare(b.nombre));
-  const carga = cargaPorPersona(D.actividades, D.equipo, estado.hoy, D.config.capacidadDefecto);
+  const carga = cargaPorPersona(D.actividades, D.equipo, estado.hoy, D.config.capacidadDefecto, D.config.diasFeriados);
 
   main.innerHTML = `
     <div class="encabezado"><div class="encabezado__txt">

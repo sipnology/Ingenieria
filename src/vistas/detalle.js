@@ -1,7 +1,7 @@
 // Detalle de una actividad: datos, petición de acción, avance rápido y bitácora.
 import { estaAbierta, accionPendiente, fechaLarga, horasRestantes } from '../logic.js';
-import { esc, pillEstado, etqArea, fechaHora, toast, dialogo } from '../ui.js';
-import { responderPeticion, cerrarPeticion, avanceRapido } from './comun.js';
+import { esc, pillEstado, etqArea, fechaHora, toast, dialogo, copiar } from '../ui.js';
+import { responderPeticion, cerrarPeticion, avanceRapido, pedirAvance, urlApp } from './comun.js';
 
 export async function vistaDetalle(ctx) {
   const { estado, main, param, repo } = ctx;
@@ -25,12 +25,15 @@ export async function vistaDetalle(ctx) {
       <div class="encabezado__txt">
         <div class="fila-meta">${etqArea(a.area)}${pillEstado(a, hoy)}${a.prioridad === 'Alta' ? '<span class="etq etq--prio-alta">Prioridad alta</span>' : ''}</div>
         <h1>${esc(a.titulo)}</h1>
-        <p class="sub">${esc([a.cliente, a.proyecto].filter(Boolean).join(' · ') || 'Sin cliente')} · ${esc(a.categoria)}</p>
+        <p class="sub">Actividad ${a.id} · ${esc([a.cliente, a.proyecto].filter(Boolean).join(' · ') || 'Sin cliente')} · ${esc(a.categoria)}</p>
       </div>
       <div class="acciones">
         ${estaAbierta(a) ? '<button type="button" class="btn btn--oscuro" data-avance>Registrar avance</button>' : ''}
         <a class="btn" href="#/editar/${a.id}">Editar</a>
         ${estaAbierta(a) ? '<button type="button" class="btn" data-completar>Marcar completada</button>' : '<button type="button" class="btn" data-reabrir>Reabrir</button>'}
+        ${estado.esDirector && estaAbierta(a) && a.responsableEmail && !esMia ? '<button type="button" class="btn" data-pedir>Pedir avance</button>' : ''}
+        ${estado.esDirector ? '' : `<a class="btn" href="#/duplicar/${a.id}">Duplicar</a>`}
+        <button type="button" class="btn" data-liga>Copiar liga</button>
       </div>
     </div>
 
@@ -102,6 +105,8 @@ export async function vistaDetalle(ctx) {
 
   const tras = async (promesa) => { if (await promesa) { await ctx.recargar(); ctx.refrescar(); } };
   main.querySelector('[data-avance]')?.addEventListener('click', () => tras(avanceRapido(ctx, a)));
+  main.querySelector('[data-pedir]')?.addEventListener('click', () => tras(pedirAvance(ctx, a)));
+  main.querySelector('[data-liga]').addEventListener('click', () => copiar(`${urlApp()}#/actividad/${a.id}`, 'Liga copiada'));
   main.querySelector('[data-responder]')?.addEventListener('click', () => tras(responderPeticion(ctx, a)));
   main.querySelector('[data-cerrar]')?.addEventListener('click', () => tras(cerrarPeticion(ctx, a)));
   main.querySelector('[data-completar]')?.addEventListener('click', () => tras(dialogo({

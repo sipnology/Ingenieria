@@ -1,7 +1,8 @@
 // Indicadores: cantidad de actividades y horas por tipo de actividad, persona y cliente.
 import { AREAS } from '../schema.js';
-import { rangoPeriodo, activaEnRango, agrupar, estaAbierta, fechaCorta } from '../logic.js';
+import { rangoPeriodo, activaEnRango, agrupar, estaAbierta, fechaCorta, cumplimiento } from '../logic.js';
 import { esc, etqArea } from '../ui.js';
+import { descargarCsv } from './comun.js';
 
 const PERIODOS = [['semana', 'Esta semana'], ['mes', 'Este mes'], ['mesAnterior', 'Mes anterior'], ['trimestre', 'Este trimestre'], ['anio', 'Este año'], ['todo', 'Todo']];
 
@@ -17,13 +18,6 @@ function tabla(grupos, columnas, vacio) {
     <thead><tr>${columnas.map(([t]) => `<th scope="col">${t}</th>`).join('')}<th scope="col">Actividades</th><th scope="col">Abiertas</th><th scope="col">Completadas</th><th scope="col">Horas</th><th scope="col">Pendientes</th><th scope="col" style="width:22%"><span class="oculto-visual">Horas relativas</span></th></tr></thead>
     <tbody>${grupos.map((g) => `<tr>${columnas.map(([, f]) => `<td>${f(g)}</td>`).join('')}
       <td><b>${g.cantidad}</b></td><td>${g.abiertas}</td><td>${g.completadas}</td><td><b>${g.horas} h</b></td><td>${g.horasPendientes} h</td><td>${barra(g.horas, maxH)}</td></tr>`).join('')}</tbody></table></div>`;
-}
-
-function csv(filas) {
-  const celda = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const enc = ['ID', 'Actividad', 'Área', 'Categoría', 'Cliente', 'Oportunidad/proyecto', 'Responsable', 'Estatus', 'Avance %', 'Horas estimadas', 'Inicio', 'Compromiso', 'Cierre'];
-  const cuerpo = filas.map((a) => [a.id, a.titulo, a.area, a.categoria, a.cliente, a.proyecto, a.responsableNombre, a.estatus, Math.round(a.avance), a.horasEstimadas, a.fechaInicio, a.fechaCompromiso, a.fechaCompletada].map(celda).join(','));
-  return '﻿' + [enc.map(celda).join(','), ...cuerpo].join('\r\n');
 }
 
 export async function vistaIndicadores(ctx) {
@@ -46,6 +40,8 @@ export async function vistaIndicadores(ctx) {
   const porPersona = agrupar(lista, (a) => [a.responsableEmail, a.responsableNombre || a.responsableEmail]);
   const porProyecto = agrupar(lista, (a) => [`${a.clienteId}|${a.proyectoId}`, a.proyecto || '—', a.cliente || '—']);
   const principal = (email) => agrupar(lista.filter((a) => a.responsableEmail === email), (a) => [a.categoria, a.categoria])[0]?.etiqueta || '—';
+  const aTiempo = (l) => { const c = cumplimiento(l); return c.total ? `${c.porcentaje}% <span class="tarjeta__nota">(${c.aTiempo} de ${c.total})</span>` : '—'; };
+  const cum = cumplimiento(lista);
   const tot = agrupar(lista, () => ['t', 'Total'])[0] || { cantidad: 0, horas: 0, completadas: 0, horasCompletadas: 0, abiertas: 0, vencidas: 0, horasPendientes: 0 };
 
   main.innerHTML = `
@@ -62,24 +58,19 @@ export async function vistaIndicadores(ctx) {
       <div class="kpi"><span class="kpi__etq">Actividades</span><span class="kpi__num">${tot.cantidad}</span><span class="kpi__det">${tot.abiertas} abiertas · ${tot.vencidas} vencidas</span></div>
       <div class="kpi"><span class="kpi__etq">Horas estimadas</span><span class="kpi__num">${tot.horas}</span><span class="kpi__det">${tot.horasPendientes} h pendientes</span></div>
       <div class="kpi"><span class="kpi__etq">Completadas</span><span class="kpi__num">${tot.completadas}</span><span class="kpi__det">${tot.horasCompletadas} h</span></div>
+      <div class="kpi"><span class="kpi__etq">Entregadas a tiempo</span><span class="kpi__num">${cum.porcentaje === null ? '—' : `${cum.porcentaje}%`}</span><span class="kpi__det">${cum.total ? `${cum.aTiempo} de ${cum.total} completadas` : 'Sin completadas en el periodo'}</span></div>
       ${porArea.map((g) => `<div class="kpi"><span class="kpi__etq">${esc(g.etiqueta)}</span><span class="kpi__num">${g.cantidad}</span><span class="kpi__det">${g.horas} h · ${g.completadas} completadas</span></div>`).join('')}
     </section>
     <section class="tarjeta" aria-labelledby="t-cat"><h2 id="t-cat">Por tipo de actividad</h2>
       ${tabla(porCategoria, [['Área', (g) => etqArea(g.extra)], ['Categoría', (g) => `<b>${esc(g.etiqueta)}</b>`]], 'Sin actividades en el periodo.')}</section>
     <section class="tarjeta" aria-labelledby="t-per"><h2 id="t-per">Por persona</h2>
-      ${tabla(porPersona, [['Persona', (g) => `<b>${esc(g.etiqueta)}</b>`], ['Categoría principal', (g) => esc(principal(g.id))]], 'Sin actividades en el periodo.')}</section>
+      ${tabla(porPersona, [['Persona', (g) => `<b>${esc(g.etiqueta)}</b>`], ['Categoría principal', (g) => esc(principal(g.id))], ['A tiempo', (g) => aTiempo(lista.filter((a) => a.responsableEmail === g.id))]], 'Sin actividades en el periodo.')}</section>
     <section class="tarjeta" aria-labelledby="t-pro"><h2 id="t-pro">Por cliente y proyecto</h2>
       ${tabla(porProyecto, [['Cliente', (g) => esc(g.extra)], ['Oportunidad / proyecto', (g) => `<b>${esc(g.etiqueta)}</b>`]], 'Sin actividades en el periodo.')}</section>`;
 
   const form = main.querySelector('[data-filtros]');
   form.addEventListener('change', () => { Object.assign(f, { periodo: form.periodo.value, area: form.area.value, persona: form.persona.value }); ctx.refrescar(); });
   main.querySelector('[data-csv]').addEventListener('click', () => {
-    const blob = new Blob([csv(lista)], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const enlace = Object.assign(document.createElement('a'), { href: url, download: `actividades-ingenieria-${f.periodo}-${hoy}.csv` });
-    document.body.append(enlace);
-    enlace.click();
-    enlace.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    descargarCsv(lista, `actividades-ingenieria-${f.periodo}-${hoy}.csv`);
   });
 }
