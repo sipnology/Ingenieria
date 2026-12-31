@@ -30,7 +30,7 @@ let main = null;
 /** Pruebas y registros del diagnóstico compartido (portal/diagnostico.js). Lo ven los directores y los administradores de las plataformas. */
 let tokenGraph = null;
 const diagnostico = () => ({
-  sitio: CONFIG.sitio.ruta, token: () => tokenGraph(), ve: estado.administra || undefined,
+  sitio: CONFIG.sitio.ruta, token: () => tokenGraph(), ve: estado.administra,
   pruebas: [
     { n: 'Actividades y equipo', f: async () => { if (estado.errorCarga) throw new Error('No se pudieron leer las listas de SharePoint.'); return `${estado.datos.actividades.length} actividades y ${estado.datos.equipo.length} personas leídas.`; } },
     { n: 'Revisión automática de avisos', f: async () => {
