@@ -19,7 +19,7 @@ import { vistaAutorizar } from './vistas/autorizar.js';
 
 const raiz = document.getElementById('app');
 const estado = {
-  usuario: null, yo: null, rol: 'Invitado', esDirector: false, administra: false, registra: true, demo: false,
+  usuario: null, yo: null, rol: 'Invitado', esDirector: false, esAdmin: false, administra: false, registra: true, demo: false,
   datos: null, hoy: fechaLocal(new Date(), CONFIG.zonaHoraria), tz: CONFIG.zonaHoraria,
   filtros: { texto: '', area: '', responsable: '', cliente: '', categoria: '', situacion: 'abiertas', vista: 'tablero' },
   areaTablero: '', modoTablero: null, errorCarga: null, sucio: false, cargadoEn: 0,
@@ -106,6 +106,7 @@ async function recargar() {
   // Administrar la plataforma y ser director son cosas distintas: el director (lista Equipo) atiende peticiones y recibe avisos;
   // el administrador (grupo de Entra) entra a Equipo, Alertas y Catálogos, y no recibe nada
   const esAdmin = !!estado.usuario.admin;
+  estado.esAdmin = esAdmin; // solo ellos cambian la lista Equipo; SharePoint lo hace cumplir
   estado.rol = estado.yo?.rol || (esAdmin ? 'Administrador' : 'Invitado');
   estado.esDirector = estado.rol === 'Director';
   estado.administra = estado.esDirector || esAdmin;
@@ -209,7 +210,7 @@ async function enrutar() {
   try {
     if (estado.errorCarga && estado.errorCarga.codigo !== 'listaNoExiste' && ruta !== 'configuracion') {
       const sinAcceso = estado.errorCarga.status === 403 || estado.errorCarga.status === 401;
-      main.innerHTML = `<div class="aviso aviso--error">${sinAcceso ? '<b>Tu cuenta todavía no tiene acceso a Ingeniería.</b><br>Pide al director de Ingeniería que te agregue desde la pantalla Equipo.' : `<b>No se pudieron leer los datos de SharePoint.</b><br>${esc(mensajeError(estado.errorCarga))}`}</div>
+      main.innerHTML = `<div class="aviso aviso--error">${sinAcceso ? '<b>Tu cuenta todavía no tiene acceso a Ingeniería.</b><br>Pide a un administrador que te agregue desde la pantalla Equipo.' : `<b>No se pudieron leer los datos de SharePoint.</b><br>${esc(mensajeError(estado.errorCarga))}`}</div>
         <div class="acciones"><button class="btn btn--oscuro" type="button" data-reintentar>Reintentar</button></div>`;
       main.querySelector('[data-reintentar]').addEventListener('click', async () => { await recargar(); dibujarMarco(); enrutar(); });
       return;
@@ -229,7 +230,7 @@ async function arrancar() {
     const modo = new URLSearchParams(location.search).get('demo');
     estado.usuario = modo === 'ingeniero'
       ? { nombre: 'Luis M.', email: 'luis.m@sipnology.com.mx', upn: 'luis.m@sipnology.com.mx' }
-      : { nombre: 'Fernando Fernández', email: 'fernando.fernandez@sipnology.com.mx', upn: 'fernando.fernandez@sipnology.com.mx' };
+      : { nombre: 'Fernando Fernández', email: 'fernando.fernandez@sipnology.com.mx', upn: 'fernando.fernandez@sipnology.com.mx', admin: true };
     repo = repoDemo(estado.hoy, estado.usuario);
   } else {
     const auth = await import('./auth.js');
