@@ -190,7 +190,7 @@ function tableroPersonal(estado) {
   const nombre = estado.usuario.nombre.split(' ')[0];
 
   return `${cabecera(estado, 'Mi semana', `Hola, ${esc(nombre)}`, '<a class="btn btn--primario" href="#/nueva">+ Nueva actividad</a>')}
-    ${!estado.yo ? '<div class="aviso aviso--info">Aún no estás en la lista del equipo. Puedes registrar actividades, pero pide al director que te agregue para que tu carga aparezca en el tablero.</div>' : ''}
+    ${!estado.yo ? '<div class="aviso aviso--info">Aún no estás en la lista del equipo. Puedes registrar actividades, pero pide a un administrador que te agregue para que tu carga aparezca en el tablero.</div>' : ''}
     <section class="kpis" aria-label="Mis indicadores">
       <div class="kpi"><span class="kpi__etq">Mis actividades abiertas</span><span class="kpi__num">${k.abiertas}</span><span class="kpi__det">${abiertas.length - k.abiertas} más como colaborador</span></div>
       <div class="kpi"><span class="kpi__etq">Vencen esta semana</span><span class="kpi__num">${k.venceSemana}</span><span class="kpi__det">${k.riesgoSemana} en riesgo</span></div>

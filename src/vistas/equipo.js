@@ -8,14 +8,14 @@ import { esc, dialogo, toast, errorValidacion, etqArea, mensajeError } from '../
 export async function vistaEquipo(ctx) {
   const { estado, main, repo } = ctx;
   const D = estado.datos;
-  const cambia = estado.esDirector; // altas, bajas y cambios: solo el director. Los administradores consultan
+  const cambia = estado.esAdmin; // altas, bajas y cambios: solo los administradores de la plataforma
   const equipo = [...D.equipo].sort((a, b) => Number(b.activo) - Number(a.activo) || a.nombre.localeCompare(b.nombre));
   const carga = cargaPorPersona(D.actividades, D.equipo, estado.hoy, D.config.capacidadDefecto, D.config.diasFeriados);
 
   main.innerHTML = `
     <div class="encabezado"><div class="encabezado__txt">
-      <div class="kicker">${cambia ? 'Configuración · solo director' : 'Solo consulta'}</div><h1>Equipo</h1>
-      <p class="sub">${cambia ? 'Altas y bajas enlazadas con Entra ID. Agregar a alguien le da acceso al sitio de Ingeniería; darlo de baja se lo quita y conserva su historial. Quien tiene rol Director recibe los avisos de todo el equipo.' : 'Las altas, bajas y cambios los hace el director.'}</p></div>
+      <div class="kicker">${cambia ? 'Configuración · solo administradores' : 'Solo consulta'}</div><h1>Equipo</h1>
+      <p class="sub">${cambia ? 'Altas y bajas enlazadas con Entra ID. Agregar a alguien le da acceso al sitio de Ingeniería; darlo de baja se lo quita y conserva su historial. Quien tiene rol Director recibe los avisos de todo el equipo.' : 'Las altas, bajas y cambios los hacen los administradores de la plataforma.'}</p></div>
       ${cambia ? '<button type="button" class="btn btn--primario" data-nuevo>+ Agregar integrante</button>' : ''}</div>
     <div data-estado-entra><div class="cargando">Revisando Entra ID…</div></div>
     <section class="tarjeta" style="padding:0;overflow:hidden" aria-label="Integrantes">
@@ -34,7 +34,7 @@ export async function vistaEquipo(ctx) {
     </section>
     <section class="tarjeta" data-admins hidden aria-labelledby="t-adm">
       <h2 id="t-adm">Administradores de la plataforma</h2>
-      <p class="tarjeta__nota" style="margin:-8px 0 0">Entran a Alertas y Catálogos, y consultan Equipo. No reciben avisos, no cambian al equipo ni autorizan fechas, salvo que también estén en el equipo como directores. Se cambian en el grupo «Administradores de plataformas».</p>
+      <p class="tarjeta__nota" style="margin:-8px 0 0">Son los únicos que agregan, cambian o dan de baja a la gente del equipo. También entran a Alertas y Catálogos. No reciben avisos ni autorizan fechas, salvo que también estén en el equipo como directores. Se cambian en el grupo «Administradores de plataformas».</p>
       <div data-lista-admins></div>
       <div class="acciones"><a class="btn" href="https://myaccount.microsoft.com/groups" target="_blank" rel="noopener">Cambiar administradores</a></div>
     </section>
