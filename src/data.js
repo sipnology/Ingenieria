@@ -8,7 +8,6 @@ import {
 } from './logic.js';
 import { correrRespaldo } from './motor.js';
 import { semillaDemo, directorioDemo } from './demo-data.js';
-import { CONFIG } from './config.js';
 
 const ahoraISO = () => new Date().toISOString();
 
@@ -21,6 +20,16 @@ const ahoraISO = () => new Date().toISOString();
 export function repoSharePoint({ sp, tz, spConfiguracion = sp, graphDirectorio }) {
   let idsConfig = new Map();
   let grupoId = null;
+
+  // Lista «Accesos»: administradores de Ingeniería y altas o bajas por aplicar. Solo la escriben los administradores.
+  // Un flujo de Power Automate pone o quita a cada persona en sus grupos de Microsoft y marca el Estado
+  const ACCESOS = 'Accesos';
+  const accesos = async () => (await sp.items(ACCESOS)).map((x) => ({ id: x.id, nombre: x.fields.Title || '', email: String(x.fields.Correo || '').toLowerCase(), tipo: x.fields.Tipo, activo: x.fields.Activo === true, estado: x.fields.Estado || '' }));
+  async function pedir(tipo, { nombre, email }, activo) {
+    const ya = (await accesos()).find((x) => x.tipo === tipo && x.email === email);
+    const f = { Title: nombre || email, Correo: email, Tipo: tipo, Activo: activo, Estado: 'Pendiente' };
+    if (ya) await sp.actualizar(ACCESOS, ya.id, f); else await sp.crear(ACCESOS, f);
+  }
 
   async function bitacora(actividadId, tipo, texto, usuario) {
     await sp.crear(LISTAS.bitacora, {
@@ -127,11 +136,11 @@ export function repoSharePoint({ sp, tz, spConfiguracion = sp, graphDirectorio }
       const lista = await graphDirectorio.todos(`/groups/${g}/members/microsoft.graph.user?$select=id,displayName,mail,userPrincipalName&$top=999`);
       return lista.map((u) => ({ entraId: u.id, nombre: u.displayName, email: (u.mail || '').toLowerCase(), upn: (u.userPrincipalName || '').toLowerCase() }));
     },
-    /** Administradores de las plataformas: grupo de Entra, aparte de la lista Equipo. */
-    async administradores() {
-      const lista = await graphDirectorio.todos(`/groups/${CONFIG.grupoAdministradores}/members/microsoft.graph.user?$select=id,displayName,mail,userPrincipalName&$top=999`);
-      return lista.map((u) => ({ entraId: u.id, nombre: u.displayName, email: (u.mail || u.userPrincipalName || '').toLowerCase() }));
-    },
+    /** Administradores de Ingeniería: { nombre, email, estado }. No tienen que estar en Equipo ni reciben avisos. */
+    async administradores() { return (await accesos()).filter((x) => x.tipo === 'Administrador' && x.activo); },
+    cambiarAdministrador: (persona, activo) => pedir('Administrador', persona, activo),
+    /** Pide al flujo dar o quitar el acceso al sitio, cuando quien lo cambia no es propietario del grupo. */
+    pedirAcceso: (persona, activo) => pedir('Equipo', persona, activo),
     async agregarAlGrupo(entraId) {
       const g = await this.grupoDelSitio();
       if (!g) throw new Error('El sitio no está conectado a un grupo de Microsoft 365; agrega a la persona como miembro del sitio desde SharePoint.');
@@ -170,6 +179,7 @@ export function repoSharePoint({ sp, tz, spConfiguracion = sp, graphDirectorio }
 
 export function repoDemo(hoy, usuario) {
   const s = semillaDemo(hoy, usuario);
+  s.admins = [{ email: 'fernando.fernandez@sipnology.com.mx', nombre: 'Fernando Fernández', estado: 'Listo' }];
   const directorio = directorioDemo();
   const grupo = new Set(s.equipo.filter((p) => p.activo).map((p) => p.entraId));
   let siguienteId = 1000;
@@ -227,7 +237,9 @@ export function repoDemo(hoy, usuario) {
       return lento(directorio.filter((d) => d.nombre.toLowerCase().includes(q) || d.email.includes(q)).slice(0, 15));
     },
     miembrosDelGrupo: () => lento(directorio.filter((d) => grupo.has(d.entraId))),
-    administradores: () => lento([]),
+    administradores: () => lento(s.admins),
+    async cambiarAdministrador(p, activo) { s.admins = s.admins.filter((a) => a.email !== p.email).concat(activo ? [{ ...p, estado: 'Listo' }] : []); return lento(null); },
+    pedirAcceso: () => lento(null),
     async agregarAlGrupo(id) { grupo.add(id); return lento(null); },
     async quitarDelGrupo(id) { grupo.delete(id); return lento(null); },
     async guardarConfig(clave, valor) { s.config[clave] = valor; return lento(null); },

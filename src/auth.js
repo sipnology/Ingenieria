@@ -36,8 +36,7 @@ export async function iniciar() {
   }
   pca.setActiveAccount(cuenta);
   const upn = (cuenta.username || '').toLowerCase();
-  return { nombre: cuenta.name || cuenta.username, email: upn, upn, entraId: cuenta.localAccountId || cuenta.idTokenClaims?.oid || '',
-    admin: (cuenta.idTokenClaims?.groups || []).includes(CONFIG.grupoAdministradores) };
+  return { nombre: cuenta.name || cuenta.username, email: upn, upn, entraId: cuenta.localAccountId || cuenta.idTokenClaims?.oid || '' };
 }
 
 let interactiva = null;

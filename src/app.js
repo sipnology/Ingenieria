@@ -104,7 +104,11 @@ async function recargar() {
   // El correo de la lista Equipo es el que identifica al dueño de las actividades
   if (estado.yo?.email) estado.usuario.email = estado.yo.email;
   // Administrar la plataforma y ser director son cosas distintas: el director (lista Equipo) atiende peticiones y recibe avisos;
-  // el administrador (grupo de Entra) entra a Equipo, Alertas y Catálogos, y no recibe nada
+  // el administrador (lista Accesos) entra a Equipo, Alertas y Catálogos, y no recibe nada
+  if (!estado.demo) {
+    const l = await repo.administradores().catch((e) => { console.warn('administradores', e); return null; });
+    estado.usuario.admin = !!l?.some((p) => p.email === String(cuenta).toLowerCase());
+  }
   const esAdmin = !!estado.usuario.admin;
   estado.esAdmin = esAdmin; // solo ellos cambian la lista Equipo; SharePoint lo hace cumplir
   estado.rol = estado.yo?.rol || (esAdmin ? 'Administrador' : 'Invitado');
