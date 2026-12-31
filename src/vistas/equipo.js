@@ -34,9 +34,9 @@ export async function vistaEquipo(ctx) {
     </section>
     <section class="tarjeta" data-admins hidden aria-labelledby="t-adm">
       <h2 id="t-adm">Administradores de la plataforma</h2>
-      <p class="tarjeta__nota" style="margin:-8px 0 0">Son los únicos que agregan, cambian o dan de baja a la gente del equipo. También entran a Alertas y Catálogos. No reciben avisos ni autorizan fechas, salvo que también estén en el equipo como directores. Se cambian en el grupo «Administradores de plataformas».</p>
+      <p class="tarjeta__nota" style="margin:-8px 0 0">Son los únicos que agregan, cambian o dan de baja a la gente del equipo. También entran a Alertas y Catálogos. No reciben avisos ni autorizan fechas, salvo que también estén en el equipo como directores. Al agregarlos o quitarlos, sus permisos en Microsoft se actualizan solos.</p>
       <div data-lista-admins></div>
-      <div class="acciones"><a class="btn" href="https://myaccount.microsoft.com/groups" target="_blank" rel="noopener">Cambiar administradores</a></div>
+      ${cambia ? '<div class="acciones"><button type="button" class="btn" data-admin-nuevo>+ Agregar administrador</button></div>' : ''}
     </section>
     <section class="tarjeta" data-sin-registro hidden aria-labelledby="t-sinreg">
       <h2 id="t-sinreg">En el grupo del sitio, pero no en el equipo</h2>
@@ -51,10 +51,24 @@ export async function vistaEquipo(ctx) {
     const p = D.equipo.find((x) => x.id === Number(b.dataset.editar || b.dataset.baja || b.dataset.reactivar));
     if ('nuevo' in b.dataset) tras(agregar(ctx, null));
     else if (b.dataset.agregarDirectorio) tras(agregar(ctx, JSON.parse(b.dataset.agregarDirectorio)));
+    else if ('adminNuevo' in b.dataset) tras(agregarAdmin(ctx));
+    else if (b.dataset.adminReintentar) tras(repo.cambiarAdministrador({ nombre: b.dataset.nombre, email: b.dataset.adminReintentar }, true).then(() => true));
+    else if (b.dataset.adminQuitar) tras(quitarAdmin(ctx, b.dataset.adminQuitar, b.dataset.nombre));
     else if (b.dataset.editar) tras(editar(ctx, p));
     else if (b.dataset.baja) tras(darDeBaja(ctx, p));
     else if (b.dataset.reactivar) tras(agregar(ctx, { entraId: p.entraId, nombre: p.nombre, email: p.email, upn: p.upn }, p));
   });
+
+  // Lista única de administradores: se muestra aunque Entra ID no responda
+  let admins = [];
+  try {
+    admins = await repo.administradores();
+    main.querySelector('[data-admins]').hidden = false;
+    main.querySelector('[data-lista-admins]').innerHTML = admins.map((m) => `<div class="espera"><div class="espera__txt"><b>${esc(m.nombre)}</b><span>${esc(m.email)}</span></div>
+      ${m.estado === 'Pendiente' ? '<span class="pill pill--sin">Dando permisos…</span>' : m.estado === 'Error' ? '<span class="pill pill--riesgo">No se dieron los permisos</span>' : ''}
+      ${cambia && m.estado === 'Error' ? `<button type="button" class="btn btn--texto" data-admin-reintentar="${esc(m.email)}" data-nombre="${esc(m.nombre)}">Reintentar</button>` : ''}
+      ${cambia && admins.length > 1 && !esLaPersona(estado.usuario, m.email) ? `<button type="button" class="btn btn--texto btn--peligro" data-admin-quitar="${esc(m.email)}" data-nombre="${esc(m.nombre)}">Quitar</button>` : ''}</div>`).join('');
+  } catch (e) { console.warn('administradores', e); }
 
   // Estado frente a Entra ID (pide permisos de directorio la primera vez)
   const caja = main.querySelector('[data-estado-entra]');
@@ -71,15 +85,9 @@ export async function vistaEquipo(ctx) {
         : ids.has(td.dataset.entra) ? '<span class="pill pill--completada">Con acceso</span>' : '<span class="pill pill--riesgo">Sin acceso</span>';
     }
     caja.innerHTML = '';
-    // Los administradores tienen acceso al sitio sin ser del equipo: se listan aparte y no se sugiere agregarlos
-    const admins = await repo.administradores().catch((e) => { console.warn('administradores', e); return []; });
-    if (admins.length) {
-      main.querySelector('[data-admins]').hidden = false;
-      main.querySelector('[data-lista-admins]').innerHTML = admins.map((m) => `<div class="espera"><div class="espera__txt"><b>${esc(m.nombre)}</b><span>${esc(m.email)}</span></div>${ids.has(m.entraId) ? '' : '<span class="pill pill--riesgo">Sin acceso al sitio</span>'}</div>`).join('');
-    }
-    const esAdmin = new Set(admins.map((m) => m.entraId));
+    const esAdmin = new Set(admins.map((m) => m.email));
     const registrados = new Set(D.equipo.map((p) => p.entraId).filter(Boolean));
-    const sinRegistro = miembros.filter((m) => !registrados.has(m.entraId) && !esAdmin.has(m.entraId) && !D.equipo.some((p) => esLaPersona(p, m.upn) || esLaPersona(p, m.email)));
+    const sinRegistro = miembros.filter((m) => !registrados.has(m.entraId) && !esAdmin.has(m.email) && !esAdmin.has(m.upn) && !D.equipo.some((p) => esLaPersona(p, m.upn) || esLaPersona(p, m.email)));
     if (sinRegistro.length && cambia) {
       main.querySelector('[data-sin-registro]').hidden = false;
       main.querySelector('[data-lista-sinreg]').innerHTML = sinRegistro.map((m) => `<div class="espera"><div class="espera__txt"><b>${esc(m.nombre)}</b><span>${esc(m.email || m.upn)}</span></div>
@@ -97,6 +105,36 @@ const camposRol = (x, capDef) => `<div class="rejilla">
   <div class="campo"><label for="i-rol">Rol</label><select id="i-rol" name="rol">${ROLES.map((r) => opt(r, x.rol || 'Ingeniero')).join('')}</select></div>
   <div class="campo"><label for="i-cap">Capacidad semanal (h)</label><input id="i-cap" name="cap" type="number" min="0" max="80" value="${x.capacidadHoras ?? ''}" placeholder="${capDef}"></div></div>`;
 
+/** Búsqueda en el directorio dentro de un diálogo. */
+function buscador(form, repo, texto, alElegir) {
+  const input = form.querySelector('[name="buscar"]');
+  if (!input) return;
+  const caja = form.querySelector('[data-resultados]');
+  const elegidoBox = form.querySelector('[data-elegido]');
+  let t = null;
+  const buscar = async () => {
+    const q = input.value.trim();
+    if (q.length < 2) { caja.innerHTML = ''; return; }
+    caja.innerHTML = '<span class="tarjeta__nota">Buscando…</span>';
+    try {
+      const r = await repo.buscarPersonas(q);
+      caja.innerHTML = r.length ? r.map((u) => `<button type="button" class="btn" style="justify-content:flex-start;white-space:normal;text-align:left" data-u="${esc(JSON.stringify(u))}"><b>${esc(u.nombre)}</b>&nbsp;· ${esc(u.email)}</button>`).join('')
+        : '<span class="tarjeta__nota">Sin resultados.</span>';
+    } catch (e) { caja.innerHTML = `<span class="error-campo">${esc(mensajeError(e))}</span>`; }
+  };
+  input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(buscar, 300); });
+  caja.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-u]');
+    if (!b) return;
+    const elegido = JSON.parse(b.dataset.u);
+    alElegir(elegido);
+    elegidoBox.innerHTML = `<b>${esc(elegido.nombre)}</b> · ${esc(elegido.email)}`;
+    elegidoBox.hidden = false;
+    caja.innerHTML = '';
+  });
+  if (texto) buscar();
+}
+
 /** Alta (o reactivación): buscar en Entra ID → agregar al grupo del sitio → registrar en Equipo. */
 function agregar(ctx, preseleccion, existente = null) {
   const { estado, repo } = ctx;
@@ -110,44 +148,19 @@ function agregar(ctx, preseleccion, existente = null) {
       <div class="aviso aviso--info" data-elegido ${elegido ? '' : 'hidden'}>${elegido ? `<b>${esc(elegido.nombre)}</b> · ${esc(elegido.email)}` : ''}</div>
       ${camposRol(existente || {}, estado.datos.config.capacidadDefecto)}
       <p class="tarjeta__nota" style="margin:0">Se agrega como miembro del grupo del sitio de Ingeniería en Entra ID: con eso puede entrar a la plataforma.</p>`,
-    alAbrir: (form) => {
-      const input = form.querySelector('[name="buscar"]');
-      if (!input) return;
-      const caja = form.querySelector('[data-resultados]');
-      const elegidoBox = form.querySelector('[data-elegido]');
-      let t = null;
-      const buscar = async () => {
-        const q = input.value.trim();
-        if (q.length < 2) { caja.innerHTML = ''; return; }
-        caja.innerHTML = '<span class="tarjeta__nota">Buscando…</span>';
-        try {
-          const r = await repo.buscarPersonas(q);
-          caja.innerHTML = r.length ? r.map((u) => `<button type="button" class="btn" style="justify-content:flex-start;white-space:normal;text-align:left" data-u="${esc(JSON.stringify(u))}"><b>${esc(u.nombre)}</b>&nbsp;· ${esc(u.email)}</button>`).join('')
-            : '<span class="tarjeta__nota">Sin resultados.</span>';
-        } catch (e) { caja.innerHTML = `<span class="error-campo">${esc(mensajeError(e))}</span>`; }
-      };
-      input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(buscar, 300); });
-      caja.addEventListener('click', (e) => {
-        const b = e.target.closest('[data-u]');
-        if (!b) return;
-        elegido = JSON.parse(b.dataset.u);
-        elegidoBox.innerHTML = `<b>${esc(elegido.nombre)}</b> · ${esc(elegido.email)}`;
-        elegidoBox.hidden = false;
-        caja.innerHTML = '';
-      });
-      if (preseleccion) buscar();
-    },
+    alAbrir: (form) => buscador(form, repo, preseleccion, (u) => { elegido = u; }),
     alEnviar: async (form) => {
       if (!elegido) throw errorValidacion('Busca y elige a la persona en el directorio.');
       if (!elegido.email) throw errorValidacion('Esa cuenta no tiene correo en Entra ID; no podría recibir avisos.');
       const yaEsta = existente || estado.datos.equipo.find((p) => (p.entraId && p.entraId === elegido.entraId) || esLaPersona(p, elegido.email) || esLaPersona(p, elegido.upn));
       if (yaEsta && yaEsta.activo && !existente) throw errorValidacion(`${elegido.nombre} ya está en el equipo.`);
-      if (elegido.entraId) await repo.agregarAlGrupo(elegido.entraId);
+      const directo = await acceso(() => elegido.entraId && repo.agregarAlGrupo(elegido.entraId));
       await repo.guardarIntegrante({
         id: yaEsta?.id, nombre: elegido.nombre, email: elegido.email, upn: elegido.upn, entraId: elegido.entraId,
         area: form.area.value, rol: form.rol.value, capacidadHoras: form.cap.value === '' ? null : Number(form.cap.value), activo: true,
       });
-      toast(`${elegido.nombre} ${existente || yaEsta ? 'reactivado' : 'agregado'} con acceso al sitio`);
+      if (!directo) await repo.pedirAcceso({ nombre: elegido.nombre, email: elegido.upn || elegido.email }, true);
+      toast(`${elegido.nombre} ${existente || yaEsta ? 'reactivado' : 'agregado'}${directo ? ' con acceso al sitio' : '. Su acceso queda listo en unos minutos'}`);
     },
   });
 }
@@ -186,9 +199,51 @@ function darDeBaja(ctx, p) {
         await repo.actualizarActividad(a.id, { responsableEmail: nuevo.email, responsableNombre: nuevo.nombre }, estado.usuario,
           [{ tipo: 'Sistema', texto: `Responsable: ${p.nombre} → ${nuevo.nombre} (baja por rotación)` }]);
       }
-      if (form.quitar.checked && p.entraId) await repo.quitarDelGrupo(p.entraId);
+      const esAdmin = (await repo.administradores()).some((x) => esLaPersona(p, x.email)); // un administrador conserva su acceso
+      const quitar = form.quitar.checked && !esAdmin;
+      const directo = await acceso(() => quitar && p.entraId && repo.quitarDelGrupo(p.entraId));
       await repo.guardarIntegrante({ ...p, activo: false });
+      if (quitar && !directo) await repo.pedirAcceso({ nombre: p.nombre, email: p.upn || p.email }, false);
       toast(`${p.nombre} dado de baja${abiertas.length ? ` · ${abiertas.length} actividades reasignadas a ${nuevo.nombre}` : ''}`);
+    },
+  });
+}
+
+/** Cambia el acceso al sitio. Si la cuenta no es propietaria del grupo regresa false y lo hace el flujo de Power Automate. */
+async function acceso(fn) {
+  try { await fn(); return true; } catch (e) { if (e.status !== 403 && e.status !== 401) throw e; return false; }
+}
+
+function agregarAdmin({ repo }) {
+  let elegido = null;
+  return dialogo({
+    titulo: 'Agregar administrador', enviar: 'Agregar',
+    cuerpo: `<div class="campo"><label for="i-buscar">Buscar en el directorio de Sipnology *</label>
+        <input id="i-buscar" name="buscar" type="search" autocomplete="off" placeholder="Nombre o correo">
+        <div data-resultados style="display:flex;flex-direction:column;gap:6px;max-height:220px;overflow:auto"></div></div>
+      <div class="aviso aviso--info" data-elegido hidden></div>
+      <p class="tarjeta__nota" style="margin:0">Podrá cambiar al equipo, las alertas y los catálogos de Ingeniería, y ver su diagnóstico. No recibe avisos. Sus grupos de Microsoft se asignan automáticamente.</p>`,
+    alAbrir: (form) => buscador(form, repo, null, (u) => { elegido = u; }),
+    alEnviar: async () => {
+      if (!elegido) throw errorValidacion('Busca y elige a la persona en el directorio.');
+      const correo = (elegido.upn || elegido.email || '').toLowerCase();
+      if (!correo.endsWith('@sipnology.com.mx')) throw errorValidacion('Solo pueden ser cuentas @sipnology.com.mx.');
+      if ((await repo.administradores()).some((x) => x.email === correo)) throw errorValidacion(`${elegido.nombre} ya es administrador.`);
+      await repo.cambiarAdministrador({ nombre: elegido.nombre, email: correo }, true);
+      toast(`${elegido.nombre} ya es administrador. Sus permisos quedan listos en unos minutos`);
+    },
+  });
+}
+
+function quitarAdmin({ repo }, correo, nombre) {
+  return dialogo({
+    titulo: `Quitar a ${nombre} como administrador`, enviar: 'Quitar',
+    cuerpo: '<p style="margin:0">Dejará de administrar Ingeniería. Si también está en el equipo, conserva su acceso; si no, deja de entrar.</p>',
+    alEnviar: async () => {
+      const l = await repo.administradores();
+      if (l.length < 2) throw errorValidacion('Debe quedar al menos un administrador.');
+      await repo.cambiarAdministrador({ nombre, email: correo }, false);
+      toast(`${nombre} ya no es administrador`);
     },
   });
 }
